@@ -3,7 +3,7 @@
 Living plan for the parallel load-balancing work (see `.claude/issues/101.md`).
 Keep this file updated as work progresses so it can be resumed after a break.
 
-_Last updated: 2026-10-24_
+_Last updated: 2026-12-18_
 
 ## Goal
 
@@ -44,9 +44,21 @@ conflicts if the branches are independent.)
       Re-verified on mirai 2.7.3: crash watchdog, PSOCK crash teardown,
       export-clobber safety, re-entrant `runSimulation()`.
 - [x] #101 experiments (see Findings).
-- [x] Committed the bit-identity test (`test-07-load-balancing.R`):
+- [x] Committed the bit-identity test (now `test-09-load-balancing.R`):
       runArraySimulation ≡ runSimulation with `genSeeds(iseed, arrayID)`,
       serial and parallel. Full suite on branch 5: 199 pass, 0 fail, 0 warn.
+
+- [x] 2026-12-18: merged the fork's `main` (upstream 2.29 dev, 22 commits past
+      `9649040`) into branch 5 for PR #2. Upstream fixed `max_time` itself
+      (`SimDesign_row_timed_out` marker; `runSimulation()` returns completed
+      rows, or errors if none), so our `FATAL_TERMINATION` placeholder for
+      all-timed-out rows was dropped and test-08 updated to the upstream
+      semantics. Upstream also removed the dead `save_results` block holding
+      the `browser()` call, so branch 1's NEWS entry was dropped. Kept: the
+      wall-clock deadlines, no-retry-after-interrupt, export lookup fix,
+      `progress = FALSE` default, load balancing. Version now `2.29`.
+      `test-07-load-balancing.R` renamed to `test-09-` (upstream added
+      `test-07-descript.R`). Branches 1-4 were not rebuilt (not on this fork).
 
 ### In progress
 - (nothing)

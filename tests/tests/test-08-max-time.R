@@ -26,15 +26,14 @@ test_that('max_time interruptions return partial results instead of crashing', {
     expect_lt(out$REPLICATIONS, 20)
 
     # when no replication completes at all (limit already expired before the
-    # first replication starts) the condition must return a placeholder row
+    # first replication starts) the run must stop with an informative error
     # rather than crash the aggregation
-    out2 <- suppressWarnings(
+    expect_error(suppressWarnings(
         runSimulation(Design, replications = 5, generate = Generate,
                       analyse = AnaSlow, summarise = Summarise, seed = 1,
                       parallel = FALSE, save = FALSE, verbose = FALSE,
-                      control = list(max_time = .01)))
-    expect_true("FATAL_TERMINATION" %in% colnames(out2))
-    expect_true(grepl("max_time", out2$FATAL_TERMINATION[1]))
+                      control = list(max_time = .01))),
+        'max_time exceeded before any replication was evaluated')
 
     # an interrupted replication must not overshoot the deadline by running
     # its retry unbounded (the caught interrupt clears the transient time
@@ -50,13 +49,13 @@ test_that('max_time interruptions return partial results instead of crashing', {
         c(m = mean(dat))
     }
     t0 <- proc.time()[3L]
-    out3 <- suppressWarnings(
+    expect_error(suppressWarnings(
         runSimulation(Design, replications = 3, generate = Generate,
                       analyse = AnaLong, summarise = Summarise, seed = 1,
                       parallel = FALSE, save = FALSE, verbose = FALSE,
-                      control = list(max_time = 1)))
+                      control = list(max_time = 1))),
+        'max_time exceeded before any replication was evaluated')
     expect_lt(proc.time()[3L] - t0, 4)
-    expect_true("FATAL_TERMINATION" %in% colnames(out3))
 
     # parallel workers must respect the wall-clock deadline; with the legacy
     # process-relative reference the freshly spawned workers computed inflated
