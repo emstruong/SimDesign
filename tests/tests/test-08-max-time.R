@@ -32,7 +32,7 @@ test_that('max_time interruptions return partial results instead of crashing', {
         runSimulation(Design, replications = 5, generate = Generate,
                       analyse = AnaSlow, summarise = Summarise, seed = 1,
                       parallel = FALSE, save = FALSE, verbose = FALSE,
-                      control = list(max_time = .01))),
+                      control = list(max_time = 1e-6))),
         'max_time exceeded before any replication was evaluated')
 
     # an interrupted replication must not overshoot the deadline by running

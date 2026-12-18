@@ -73,10 +73,10 @@
   barrier between batches when the progress bar was active (`pblapply()`),
   meaning a single slow replication would leave the remaining workers idle
   until it completed. Each replication is now sent to the next available
-  worker as soon as one frees up (supported by both the `mirai` and
-  `parallel` defined clusters), and the invariant simulation arguments
-  are exported to the workers once per condition rather than re-serialized
-  with every dispatch
+  worker as soon as one frees up (via `mirai::mirai_map()` with dispatcher
+  daemons, or `parallel::clusterMap(.scheduling = 'dynamic')` for
+  `parallel` defined clusters). With `use_mirai = FALSE` the progress bar is
+  not displayed while load balancing
 
 - Because dynamic scheduling makes the replication-to-worker assignment
   timing dependent, RNG streams are now assigned per *replication* rather

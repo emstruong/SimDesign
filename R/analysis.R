@@ -156,11 +156,9 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
             stop('MPI structure no longer supported. Please use the parallel = \"future" approach',
                  call. = FALSE)
         } else {
-            # clusters built with mirai::make_cluster() are dispatcher-less, and
-            # since their tasks are distributed round-robin (possibly queuing
-            # behind a busy daemon) dynamic scheduling is not possible; internally
-            # defined mirai daemons avoid this via make_mirai_dispatcher(), though
-            # user-defined miraiCluster objects must fall back to static scheduling
+            # user-supplied mirai::make_cluster() objects are dispatcher-less
+            # (tasks are sent round-robin, possibly queuing behind a busy
+            # daemon) and so fall back to static scheduling
             if(use_load_balancing && is(cl, 'miraiCluster'))
                 use_load_balancing <- FALSE
             if(use_load_balancing){
@@ -170,26 +168,33 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                 # are therefore assigned per *replication* rather than per
                 # worker node, making the results reproducible regardless of
                 # the number of cores or the job completion order
-                rng_seeds <- if(!is.null(seed))
-                    gen_replication_RNGseeds(seed=seed, replications=replications)
-                else NULL
-                LBdispatch <- if(is(cl, 'SimDesignMiraiLB'))
-                    mirai_dispatchLapply else dynamicClusterLapply
-                results <- try(LBdispatch(cl, 1L:replications, used_mainsim,
-                                        rng_seeds=rng_seeds, progress=progress,
-                                        condition.row=condition.row,
-                                    condition=condition, generate=Functions$generate,
-                                    analyse=Functions$analyse, load_seed=load_seed,
-                                    store_Random.seeds=store_Random.seeds, logging=logging,
-                                    fixed_objects=fixed_objects, save=save, useGenerate=useGenerate,
-                                    save_results_out_rootdir=save_results_out_rootdir,
-                                    max_errors=max_errors, store_warning_seeds=store_warning_seeds,
-                                    save_seeds=save_seeds, save_seeds_dirname=save_seeds_dirname,
-                                    warnings_as_errors=warnings_as_errors, allow_na=allow_na,
-                                    include_replication_index=include_replication_index,
-                                    allow_nan=allow_nan, allow_gen_errors=allow_gen_errors,
-                                    max_time.start=max_time.start, max_time=max_time,
-                                    useAnalyseHandler=useAnalyseHandler, use_try=use_try), TRUE)
+                jobs <- data.frame(index = 1L:replications)
+                if(!is.null(seed))
+                    jobs$rng_seed <- gen_replication_RNGseeds(seed=seed, replications=replications)
+                args <- list(condition.row=condition.row,
+                             condition=condition, generate=Functions$generate,
+                             analyse=Functions$analyse, load_seed=load_seed,
+                             store_Random.seeds=store_Random.seeds, logging=logging,
+                             fixed_objects=fixed_objects, save=save, useGenerate=useGenerate,
+                             save_results_out_rootdir=save_results_out_rootdir,
+                             max_errors=max_errors, store_warning_seeds=store_warning_seeds,
+                             save_seeds=save_seeds, save_seeds_dirname=save_seeds_dirname,
+                             warnings_as_errors=warnings_as_errors, allow_na=allow_na,
+                             include_replication_index=include_replication_index,
+                             allow_nan=allow_nan, allow_gen_errors=allow_gen_errors,
+                             max_time.start=max_time.start, max_time=max_time,
+                             useAnalyseHandler=useAnalyseHandler, use_try=use_try)
+                results <- try(if(is.character(cl)){
+                    # internally launched mirai dispatcher daemons (cl holds
+                    # the compute profile name; see runSimulation())
+                    mm <- mirai::mirai_map(jobs, used_mainsim, .args=args, .compute=cl[1L])
+                    checkForRemoteErrors.imp(mirai::collect_mirai(mm,
+                        options = c('.stop', if(progress) '.progress')))
+                } else {
+                    do.call(parallel::clusterMap,
+                            c(list(cl=cl, fun=used_mainsim, MoreArgs=args, SIMPLIFY=FALSE,
+                                   .scheduling='dynamic'), as.list(jobs)))
+                }, TRUE)
             } else {
             if(!is.null(seed)){
                 if(is.list(seed)){

@@ -821,240 +821,26 @@ clusterSetRNGSubStream <- function(cl, seed){
 sendCall.imp <- utils::getFromNamespace('sendCall', 'parallel')
 checkForRemoteErrors.imp <- utils::getFromNamespace('checkForRemoteErrors',
                                                     'parallel')
-recvOneResult.imp <- utils::getFromNamespace('recvOneResult', 'parallel')
 
-# Generate one L'Ecuyer-CMRG .Random.seed state per replication. Scalar seeds
-# are expanded into successive streams (analogous to clusterSetRNGStream(),
-# but over replications rather than nodes), while list seeds (which already
-# contain a stream state; see genSeeds(iseed)) are expanded into sub-streams
-# within that stream (analogous to clusterSetRNGSubStream()) so that streams
-# distributed across conditions/arrays remain non-overlapping
+# One L'Ecuyer-CMRG stream per replication for load-balanced dispatch: integer
+# seeds give successive streams (as parallel::clusterSetRNGStream() does per
+# node), while the list-based seeds of runArraySimulation() give successive
+# sub-streams within the condition's stream
 gen_replication_RNGseeds <- function(seed, replications){
-    seeds <- vector("list", replications)
     if(is.list(seed)){
-        seeds[[1L]] <- seed[[1L]]
-        for(i in seq_len(replications - 1L))
-            seeds[[i + 1L]] <- parallel::nextRNGSubStream(seeds[[i]])
+        first <- seed[[1L]]
+        nextRNG <- parallel::nextRNGSubStream
     } else {
         oldseed <- if(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
             get(".Random.seed", envir = .GlobalEnv, inherits = FALSE) else NULL
-        rngkind <- RNGkind()
-        RNGkind("L'Ecuyer-CMRG")
-        set.seed(seed)
-        seeds[[1L]] <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-        for(i in seq_len(replications - 1L))
-            seeds[[i + 1L]] <- parallel::nextRNGStream(seeds[[i]])
-        if(!is.null(oldseed)){
-            assign(".Random.seed", oldseed, envir = .GlobalEnv)
-        } else {
-            RNGkind(rngkind[1L])
-            set.seed(NULL)
-        }
+        oldkind <- RNGkind()[1L]
+        set.seed(seed, kind = "L'Ecuyer-CMRG")
+        first <- .Random.seed
+        if(!is.null(oldseed)) assign(".Random.seed", oldseed, envir = .GlobalEnv)
+        else { RNGkind(oldkind); set.seed(NULL) }
+        nextRNG <- parallel::nextRNGStream
     }
-    seeds
-}
-
-# Worker-side receiver for LB_dispatch_job(): the invariant arguments are
-# stored once per node (see dynamicClusterLapply()) so that each dispatched
-# job only carries its replication index and RNG state
-LB_store_args <- function(args){
-    .SIMDENV$LB_args <- args
-    invisible(NULL)
-}
-
-LB_dispatch_job <- function(x){
-    if(!is.null(x$rng_seed))
-        assign(".Random.seed", x$rng_seed, envir = .GlobalEnv)
-    do.call(.SIMDENV$LB_args$fun, c(list(x$index), .SIMDENV$LB_args$args))
-}
-
-# Dispatcher-backed mirai daemons for load-balanced dispatching. The
-# miraiCluster objects from mirai::make_cluster() are hard-coded to
-# dispatcher=FALSE, in which case tasks are distributed round-robin at the
-# socket level and can queue behind a busy daemon even when other daemons are
-# free, making true load balancing impossible through the parallel-API
-# compatibility layer. mirai's dispatcher, by contrast, holds queued tasks
-# centrally and assigns each to the next free daemon
-make_mirai_dispatcher <- function(ncores){
-    # unique per-call profile so a re-entrant runSimulation() (e.g., launched
-    # from a prepare()/summarise() definition) cannot tear down the daemons
-    # belonging to a still-active outer run
-    count <- if(is.null(.SIMDENV$LB_profile_count)) 1L
-        else .SIMDENV$LB_profile_count + 1L
-    .SIMDENV$LB_profile_count <- count
-    profile <- sprintf('SimDesign.LB.%i', count)
-    # clear any stale daemons left over from an interrupted previous run
-    try(mirai::daemons(0L, .compute = profile), silent = TRUE)
-    mirai::daemons(ncores, dispatcher = TRUE, .compute = profile)
-    structure(list(profile = profile, ncores = ncores),
-              class = 'SimDesignMiraiLB')
-}
-
-stop_mirai_dispatcher <- function(cl)
-    try(mirai::daemons(0L, .compute = cl$profile), silent = TRUE)
-
-length.SimDesignMiraiLB <- function(x) x$ncores
-
-# everywhere()-based analogue of parallel::clusterExport(); broadcast is
-# guaranteed to reach every daemon, which per-node sends are not once the
-# dispatcher (rather than the node object) decides task placement
-mirai_export <- function(cl, varlist, envir){
-    if(!length(varlist)) return(invisible(NULL))
-    objs <- lapply(varlist, function(nm) get(nm, envir = envir))
-    names(objs) <- varlist
-    # everywhere() assigns its ... objects into the daemon global environments
-    # (persistently), which is also where the user's exports live; use a
-    # dotted carrier name that neither ls() discovery nor user code will
-    # collide with, and remove it in the same evaluation
-    mirai::everywhere({
-        list2env(.sd_exports, envir = globalenv())
-        rm('.sd_exports', envir = globalenv())
-    }, .sd_exports = objs, .compute = cl$profile)
-    invisible(NULL)
-}
-
-# native-mirai analogue of dynamicClusterLapply(); all jobs are queued with
-# the dispatcher up-front, which streams them to daemons as they free up
-mirai_dispatchLapply <- function(cl, X, fun, ..., rng_seeds = NULL, progress = FALSE){
-    n <- length(X)
-    val <- vector("list", n)
-    if(n > 0L){
-        # rm() in-expression so the daemon global environments neither clobber
-        # same-named user exports nor retain a duplicate copy of the arguments;
-        # the working copy lives in each daemon's .SIMDENV until cleared below
-        mirai::everywhere({
-            .sd_store(.sd_args)
-            rm('.sd_store', '.sd_args', envir = globalenv())
-        }, .sd_store = LB_store_args, .sd_args = list(fun=fun, args=list(...)),
-           .compute = cl$profile)
-        jobs <- lapply(seq_len(n), function(job)
-            mirai::mirai(RUN(x), RUN = LB_dispatch_job,
-                         x = list(index=X[[job]],
-                                  rng_seed=if(is.null(rng_seeds)) NULL
-                                           else rng_seeds[[job]]),
-                         .compute = cl$profile))
-        pb <- NULL
-        if(progress){
-            pb <- pbapply::startpb(0, n)
-            on.exit(pbapply::closepb(pb), add = TRUE)
-        }
-        # Wait with a daemon-liveness watchdog rather than blocking in
-        # call_mirai(). The dispatcher resolves *in-flight* tasks to error
-        # values when their daemon dies, but tasks still centrally queued
-        # when the last daemon dies would remain unresolved forever (e.g.,
-        # replications that crash their worker process through segfaulting
-        # compiled code or OOM kills), hanging the master R session. The
-        # zero-connection state must persist across consecutive checks
-        # before aborting since daemons may not have connected yet when
-        # the first jobs are queued
-        zero_count <- 0L
-        repeat{
-            unres <- vapply(jobs, mirai::unresolved, logical(1L))
-            if(progress) pbapply::setpb(pb, n - sum(unres))
-            if(!any(unres)) break
-            # a resolved try-error is fatal (mainsim() internally retries the
-            # recoverable errors), so cancel the still-queued jobs rather than
-            # letting every remaining replication fail through max_errors
-            # generate/analyse attempts of its own before the failure surfaces
-            if(any(vapply(jobs[!unres], function(m) inherits(m$data, 'try-error'),
-                          logical(1L)))){
-                for(m in jobs[unres]) try(mirai::stop_mirai(m), silent = TRUE)
-                break
-            }
-            connections <- try(mirai::status(.compute = cl$profile)$connections,
-                               silent = TRUE)
-            zero_count <- if(!is(connections, 'try-error') && isTRUE(connections == 0L))
-                zero_count + 1L else 0L
-            if(zero_count >= 100L){    # ~10 seconds with no live daemons
-                for(m in jobs[unres]) try(mirai::stop_mirai(m), silent = TRUE)
-                stop(sprintf('all %i mirai daemons terminated while %i replication(s) remained unevaluated',
-                             cl$ncores, sum(unres)), call.=FALSE)
-            }
-            Sys.sleep(.1)
-        }
-        val <- lapply(jobs, function(m) mirai::call_mirai(m)$data)
-        mirai::everywhere({
-            .sd_store(NULL)
-            rm('.sd_store', envir = globalenv())
-        }, .sd_store = LB_store_args, .compute = cl$profile)
-        # report the original failure rather than the errorValue of a job that
-        # was cancelled above or lost with a dying daemon
-        real_errs <- vapply(val, inherits, logical(1L), what = 'miraiError')
-        if(any(real_errs))
-            stop('one node produced an error: ',
-                 as.character(val[[which(real_errs)[1L]]]), domain = NA, call. = FALSE)
-        # bare errorValues mean the daemon died mid-evaluation; phrase the
-        # message so the fatal-termination handler can extract the reason
-        lost <- vapply(val, function(x) inherits(x, 'errorValue') &&
-                           !inherits(x, 'miraiError'), logical(1L))
-        if(any(lost))
-            stop(paste0('One or more parallel daemons terminated while evaluating ',
-                        'replications. \n\nLast error message was: \n\n  ',
-                        'daemon connection lost (errorValue ',
-                        as.integer(val[[which(lost)[1L]]]),
-                        '), e.g., a worker crash via segfault or out-of-memory kill'),
-                 call. = FALSE)
-    }
-    checkForRemoteErrors.imp(val)
-}
-
-# Load-balanced alternative to parallel::parLapply() with optional
-# per-replication RNG states and pbapply-based progress reporting. Each
-# element of X is dispatched to a node as soon as that node finishes its
-# previous job (cf. parallel:::dynamicClusterApply()), so replications with
-# heterogeneous run-times no longer leave the remaining workers idle, which
-# occurs with statically scheduled dispatches (parLapply()) and
-# batch-synchronized progress dispatches (pblapply(cl=))
-dynamicClusterLapply <- function(cl, X, fun, ..., rng_seeds = NULL, progress = FALSE){
-    n <- length(X)
-    p <- length(cl)
-    val <- vector("list", n)
-    if(n > 0L && p > 0L){
-        parallel::clusterCall(cl, LB_store_args, list(fun=fun, args=list(...)))
-        # Only clean up the worker-side state after a successful drain. If a
-        # worker died mid-run the sockets are in an undefined state, and the
-        # write performed here would consume the single post-close write that
-        # succeeds silently, poisoning the later stopCluster() call with an
-        # uncaught SIGPIPE error that discards runSimulation()'s fully
-        # assembled return value
-        drained <- FALSE
-        on.exit(if(drained)
-            try(parallel::clusterCall(cl, LB_store_args, NULL), silent = TRUE),
-            add = TRUE)
-        submit <- function(node, job)
-            sendCall.imp(cl[[node]], LB_dispatch_job,
-                         list(list(index=X[[job]],
-                                   rng_seed=if(is.null(rng_seeds)) NULL
-                                            else rng_seeds[[job]])),
-                         tag = job)
-        pb <- NULL
-        if(progress){
-            pb <- pbapply::startpb(0, n)
-            on.exit(pbapply::closepb(pb), add = TRUE)
-        }
-        outstanding <- min(n, p)
-        for(i in seq_len(outstanding)) submit(i, i)
-        nxt <- outstanding + 1L
-        done <- 0L
-        had_error <- FALSE
-        while(outstanding > 0L){
-            d <- recvOneResult.imp(cl)
-            outstanding <- outstanding - 1L
-            done <- done + 1L
-            val[d$tag] <- list(d$value)
-            # a try-error here is fatal (mainsim() internally retries recoverable
-            # errors), so stop dispatching new jobs and drain the active ones
-            if(inherits(d$value, 'try-error')) had_error <- TRUE
-            if(!had_error && nxt <= n){
-                submit(d$node, nxt)
-                nxt <- nxt + 1L
-                outstanding <- outstanding + 1L
-            }
-            if(progress) pbapply::setpb(pb, done)
-        }
-        drained <- TRUE
-    }
-    checkForRemoteErrors.imp(val)
+    Reduce(function(s, i) nextRNG(s), seq_len(replications - 1L), first, accumulate = TRUE)
 }
 
 valid_results <- function(x)

@@ -60,6 +60,16 @@ conflicts if the branches are independent.)
       `test-07-load-balancing.R` renamed to `test-09-` (upstream added
       `test-07-descript.R`). Branches 1-4 were not rebuilt (not on this fork).
 
+- [x] 2026-12-18: per review, replaced the hand-written dispatch helpers in
+      `R/util.R` with built-ins: `mirai::mirai_map()` + `collect_mirai(.stop,
+      .progress)` on dispatcher daemons, and `parallel::clusterMap(.scheduling
+      = 'dynamic')` for PSOCK; exports/package loading via `mirai::everywhere()`.
+      Per-replication seeds are a new `rng_seed` argument of `mainsim()`. Only
+      `gen_replication_RNGseeds()` remains. Results are bit-identical to before.
+      Trade-offs: no progress bar on the PSOCK path while load balancing;
+      invariant arguments are sent with each replication again (as upstream's
+      `pblapply()` path did); the all-daemons-died watchdog was dropped.
+
 ### In progress
 - (nothing)
 

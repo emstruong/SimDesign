@@ -499,8 +499,10 @@ in the simulation}
       \code{cl} objects built with \code{\link[mirai]{make_cluster}} are dispatcher-less
       and will silently fall back to the static scheduling approach (supply
       \code{ncores} instead to obtain load balancing with \code{mirai}).
-      Load balancing also applies when \code{progress = TRUE}, as the progress bar
-      is updated as each replication completes. By contrast, with
+      When \code{mirai} is used, load balancing also applies when \code{progress = TRUE},
+      as \code{mirai}'s own progress bar is updated as each replication completes; with
+      \code{control = list(use_mirai = FALSE)} no progress bar is displayed while load
+      balancing. By contrast, with
       \code{use_load_balancing = FALSE} (and in versions prior to 2.29) the progress bar
       dispatches the replications in batches of \code{ncores} and waits for each
       batch to finish before sending the next, so a single slow replication leaves the

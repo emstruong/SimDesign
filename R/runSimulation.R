@@ -432,8 +432,10 @@
 #'       \code{cl} objects built with \code{\link[mirai]{make_cluster}} are dispatcher-less
 #'       and will silently fall back to the static scheduling approach (supply
 #'       \code{ncores} instead to obtain load balancing with \code{mirai}).
-#'       Load balancing also applies when \code{progress = TRUE}, as the progress bar
-#'       is updated as each replication completes. By contrast, with
+#'       When \code{mirai} is used, load balancing also applies when \code{progress = TRUE},
+#'       as \code{mirai}'s own progress bar is updated as each replication completes; with
+#'       \code{control = list(use_mirai = FALSE)} no progress bar is displayed while load
+#'       balancing. By contrast, with
 #'       \code{use_load_balancing = FALSE} (and in versions prior to 2.29) the progress bar
 #'       dispatches the replications in batches of \code{ncores} and waits for each
 #'       batch to finish before sending the next, so a single slow replication leaves the
@@ -1550,10 +1552,13 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 if(requireNamespace("mirai", quietly = TRUE)){
                     if(control$use_load_balancing){
                         # mirai::make_cluster() objects are dispatcher-less and
-                        # therefore cannot load balance; use dispatcher-backed
-                        # daemons via mirai's native interface instead
-                        cl <- make_mirai_dispatcher(ncores)
-                        on.exit(stop_mirai_dispatcher(cl), add = TRUE)
+                        # therefore cannot load balance, so launch dispatcher
+                        # daemons under a private compute profile instead. cl
+                        # holds the profile name once per daemon, so that
+                        # length(cl) gives the number of cores
+                        cl <- rep(basename(tempfile('SimDesign')), ncores)
+                        mirai::daemons(ncores, dispatcher = TRUE, .compute = cl[1L])
+                        on.exit(mirai::daemons(0L, .compute = cl[1L]), add = TRUE)
                     } else {
                         cl <- mirai::make_cluster(ncores)
                         on.exit(mirai::stop_cluster(cl), add = TRUE)
@@ -1572,15 +1577,19 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
             }
         }
         if(!useFuture){
-            export_fun <- if(is(cl, 'SimDesignMiraiLB')) mirai_export
-                else function(cl, varlist, envir) parallel::clusterExport(cl=cl, varlist, envir=envir)
-            export_fun(cl=cl, export_funs, envir = attr(export_funs, 'envir'))
-            if(!is.null(GENERATE_FUNCTIONS))
-                export_fun(cl=cl, "GENERATE_FUNCTIONS", envir = environment())
-            export_fun(cl=cl, "ANALYSE_FUNCTIONS", envir = environment())
-            export_fun(cl=cl, "TRY_ALL_ANALYSE", envir = environment())
-            if(!is.null(prepare))
-                export_fun(cl=cl, "prepare", envir = environment())
+            internal_funs <- c(if(!is.null(GENERATE_FUNCTIONS)) "GENERATE_FUNCTIONS",
+                               "ANALYSE_FUNCTIONS", "TRY_ALL_ANALYSE",
+                               if(!is.null(prepare)) "prepare")
+            if(is.character(cl)){
+                exports <- c(if(length(export_funs))
+                                 mget(export_funs, envir = attr(export_funs, 'envir')),
+                             mget(internal_funs, envir = environment()))
+                mirai::everywhere(list2env(exports, envir = globalenv()),
+                                  .args = list(exports = exports), .compute = cl[1L])
+            } else {
+                parallel::clusterExport(cl=cl, export_funs, envir = attr(export_funs, 'envir'))
+                parallel::clusterExport(cl=cl, internal_funs, envir = environment())
+            }
             if(verbose)
                 message(sprintf("\nNumber of cores used in cluster: %i", length(cl)))
         }
@@ -1691,15 +1700,10 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         if(!length(tmp)) tmp <- 'stats'
         if(!useFuture){
             if(parallel){
-                if(is(cl, 'SimDesignMiraiLB')){
-                    # broadcast guarantees every daemon loads the packages; use
-                    # dotted carrier names removed in-expression so persistent
-                    # daemon global bindings cannot clobber user exports
-                    mirai::everywhere({
-                        .sd_loadpacks(.sd_packages)
-                        rm('.sd_loadpacks', '.sd_packages', envir = globalenv())
-                    }, .sd_loadpacks=load_packages, .sd_packages=packages,
-                       .compute=cl$profile)
+                if(is.character(cl)){
+                    mirai::everywhere(load_packages(packages),
+                                      .args = list(load_packages=load_packages, packages=packages),
+                                      .compute = cl[1L])
                 } else {
                     parallel::parSapply(cl, 1L:(length(cl)*2),
                                         function(ind, packages) load_packages(packages),
@@ -1716,9 +1720,9 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 try(future.apply::future_lapply(rep(tmp[i], each=future::nbrOfWorkers()*2),
                                             get_packages))
                 } else if(parallel){
-                if(is(cl, 'SimDesignMiraiLB')){
+                if(is.character(cl)){
                     try(table(unlist(mirai::mirai_map(rep(tmp[i], each=length(cl)*2),
-                                                      get_packages, .compute=cl$profile)[])))
+                                                      get_packages, .compute=cl[1L])[])))
                 } else {
                     try(table(parallel::parSapply(cl, rep(tmp[i], each=length(cl)*2),
                                                   get_packages)))

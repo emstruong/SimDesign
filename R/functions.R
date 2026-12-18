@@ -281,7 +281,10 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                     save, allow_na, allow_nan, save_seeds, save_seeds_dirname, load_seed, max_time, max_time.start,
                     warnings_as_errors, store_Random.seeds, store_warning_seeds, use_try, include_replication_index,
                     useGenerate, useAnalyseHandler, logging, p = NULL, future = FALSE, allow_gen_errors = TRUE,
-                    stop_on_time_limit = FALSE){
+                    stop_on_time_limit = FALSE, rng_seed = NULL){
+
+    # per-replication RNG stream under load-balanced dispatch (see Analysis())
+    if(!is.null(rng_seed)) assign('.Random.seed', rng_seed, envir = globalenv())
 
     # under mainsim_maxtime() a time-limit interruption raised inside the
     # try() wrappers must terminate the replication as timed-out rather than
