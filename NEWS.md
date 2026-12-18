@@ -75,8 +75,9 @@
   until it completed. Each replication is now sent to the next available
   worker as soon as one frees up (via `mirai::mirai_map()` with dispatcher
   daemons, or `parallel::clusterMap(.scheduling = 'dynamic')` for
-  `parallel` defined clusters). With `use_mirai = FALSE` the progress bar is
-  not displayed while load balancing
+  `parallel` defined clusters). With `use_mirai = FALSE` and
+  `progress = TRUE` the `pbapply` progress bar still dispatches in batches of
+  `ncores`, though with the same per-replication seeds
 
 - Because dynamic scheduling makes the replication-to-worker assignment
   timing dependent, RNG streams are now assigned per *replication* rather

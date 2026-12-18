@@ -190,6 +190,15 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                     mm <- mirai::mirai_map(jobs, used_mainsim, .args=args, .compute=cl[1L])
                     checkForRemoteErrors.imp(mirai::collect_mirai(mm,
                         options = c('.stop', if(progress) '.progress')))
+                } else if(progress){
+                    # clusterMap() offers no progress bar; pbapply's bar dispatches
+                    # in batches of length(cl), so this is only partially balanced.
+                    # Each job carries its own seed, keeping results identical to
+                    # progress = FALSE
+                    X <- if(is.null(jobs$rng_seed)) jobs$index
+                        else Map(function(index, rng_seed) list(index=index, rng_seed=rng_seed),
+                                 jobs$index, jobs$rng_seed)
+                    do.call(pbapply::pblapply, c(list(X=X, FUN=used_mainsim, cl=cl), args))
                 } else {
                     do.call(parallel::clusterMap,
                             c(list(cl=cl, fun=used_mainsim, MoreArgs=args, SIMPLIFY=FALSE,

@@ -283,7 +283,12 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                     useGenerate, useAnalyseHandler, logging, p = NULL, future = FALSE, allow_gen_errors = TRUE,
                     stop_on_time_limit = FALSE, rng_seed = NULL){
 
-    # per-replication RNG stream under load-balanced dispatch (see Analysis())
+    # per-replication RNG stream under load-balanced dispatch (see Analysis()),
+    # supplied either directly or bundled with the index
+    if(is.list(index)){
+        rng_seed <- index$rng_seed
+        index <- index$index
+    }
     if(!is.null(rng_seed)) assign('.Random.seed', rng_seed, envir = globalenv())
 
     # under mainsim_maxtime() a time-limit interruption raised inside the

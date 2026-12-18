@@ -66,7 +66,7 @@ conflicts if the branches are independent.)
       = 'dynamic')` for PSOCK; exports/package loading via `mirai::everywhere()`.
       Per-replication seeds are a new `rng_seed` argument of `mainsim()`. Only
       `gen_replication_RNGseeds()` remains. Results are bit-identical to before.
-      Trade-offs: no progress bar on the PSOCK path while load balancing;
+      Trade-offs: PSOCK + progress = TRUE uses pbapply's batched bar (same seeds);
       invariant arguments are sent with each replication again (as upstream's
       `pblapply()` path did); the all-daemons-died watchdog was dropped.
 
