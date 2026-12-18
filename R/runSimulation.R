@@ -432,6 +432,12 @@
 #'       \code{cl} objects built with \code{\link[mirai]{make_cluster}} are dispatcher-less
 #'       and will silently fall back to the static scheduling approach (supply
 #'       \code{ncores} instead to obtain load balancing with \code{mirai}).
+#'       Load balancing also applies when \code{progress = TRUE}, as the progress bar
+#'       is updated as each replication completes. By contrast, with
+#'       \code{use_load_balancing = FALSE} (and in versions prior to 2.29) the progress bar
+#'       dispatches the replications in batches of \code{ncores} and waits for each
+#'       batch to finish before sending the next, so a single slow replication leaves the
+#'       remaining workers idle.
 #'       Set to \code{FALSE} for the static scheduling behavior of
 #'       \code{SimDesign} versions prior to 2.29}
 #'
