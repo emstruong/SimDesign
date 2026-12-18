@@ -316,7 +316,7 @@ runArraySimulation <- function(design, ..., replications,
                                parallel = FALSE, cl = NULL,
                                ncores = parallelly::availableCores(omit = 1L),
                                save_details = list(), control = list(),
-                               verbose, progress = TRUE){
+                               verbose, progress = FALSE){
     dots <- list(...)
     if(missing(verbose))
         verbose <- interactive() || on_HPC.cluster()
@@ -356,7 +356,9 @@ runArraySimulation <- function(design, ..., replications,
         filename <- gsub("//", "/", filename)
     }
     save_details$arrayID <- arrayID
-    max_time.start <- proc.time()[3L]
+    # wall-clock reference (see runSimulation()); ensures the max_time budget
+    # spans all rowpick conditions and remains valid on parallel workers
+    max_time.start <- Sys.time()
     if(!is.null(control$max_time))
         control$max_time.start <- max_time.start
     SLURM <- Sys.getenv('SLURM_JOB_ID') != ""

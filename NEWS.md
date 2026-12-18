@@ -41,6 +41,61 @@
 - `AnalyseIf()` and `GenerateIf()` skips are now signaled with classed
   conditions (`SimDesign_AnalyseIf`, `SimDesign_GenerateIf`)
 
+- `runArraySimulation()` now actually defaults to `progress = FALSE`, as
+  documented in the 2.28 release notes (the function signature still
+  defaulted to `TRUE`)
+
+- Fixed an `object not found` error when combining parallel processing with
+  user-defined functions that live outside of `.GlobalEnv` (e.g., defined
+  inside a function body or a `testthat` block) while `runSimulation()` is
+  reached through a wrapper such as `runArraySimulation()` or `SimSolve()`.
+  The exportable functions were discovered by walking the calling stack, yet
+  the subsequent `clusterExport()` resolved those names through a single
+  frame's lexical chain, where they need not be visible; the function objects
+  are now captured at discovery time and exported directly
+
+- `control$max_time` deadlines are now enforced reliably on parallel workers.
+  Previously the reference point was a `proc.time()` offset from the master
+  process, which is meaningless against a freshly spawned worker's own
+  process clock, so workers could evaluate replications well past the
+  deadline (risking hard external terminations, e.g. by SLURM, before
+  results were saved). The reference is now a wall-clock timestamp
+  (`Sys.time()`). Additionally, a time-limit interruption that lands inside
+  the internal `try()` wrappers no longer counts as a recoverable
+  generate/analyse error: previously the caught interrupt cleared the
+  transient time limit and the retry ran unbounded, allowing a single
+  replication to overrun `max_time` by up to its full run-time
+
+- Parallel replications are now dispatched with dynamic load balancing by
+  default (`control` list element `use_load_balancing = TRUE`). Previously,
+  replications were statically pre-scheduled into `ncores` blocks
+  (`parLapply()`), or dispatched in batches of `ncores` with a synchronization
+  barrier between batches when the progress bar was active (`pblapply()`),
+  meaning a single slow replication would leave the remaining workers idle
+  until it completed. Each replication is now sent to the next available
+  worker as soon as one frees up (via `mirai::mirai_map()` with dispatcher
+  daemons, or `parallel::clusterMap(.scheduling = 'dynamic')` for
+  `parallel` defined clusters). With `use_mirai = FALSE` and
+  `progress = TRUE` the `pbapply` progress bar still dispatches in batches of
+  `ncores`, though with the same per-replication seeds
+
+- Because dynamic scheduling makes the replication-to-worker assignment
+  timing dependent, RNG streams are now assigned per *replication* rather
+  than per worker node (via `parallel::nextRNGStream()` for integer `seed`
+  inputs, or `parallel::nextRNGSubStream()` within the condition's existing
+  stream for the list-based seeds of `runArraySimulation(..., iseed)`). A
+  welcome side effect is that seeded parallel simulations are now
+  reproducible regardless of the number of cores used, not just when
+  `ncores` is held constant. Note, however, that exact numerical results
+  will differ from those obtained with previous versions of the package;
+  use `control = list(use_load_balancing = FALSE)` to restore the legacy
+  static scheduling and per-worker seeding
+
+- `parallel = 'future'` execution now uses single-element chunking
+  (`future.chunk.size = 1`) by default so that replications are similarly
+  load balanced across workers; results are unaffected in this case since
+  `future.seed = TRUE` already pre-assigns seeds per replication
+
 ## Changes in SimDesign 2.28
 
 - In `runArraySimulation()` `progress` now defaults to `FALSE` as viewing the 

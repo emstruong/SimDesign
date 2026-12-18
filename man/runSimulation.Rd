@@ -479,6 +479,39 @@ in the simulation}
       Set this to \code{FALSE} for parallel behavior prior to \code{SimDesign} version 2.25. Note that
       if \code{mirai} is not available then the \code{parallel} package will be used by default instead}
 
+    \item{\code{use_load_balancing}}{logical (default is \code{TRUE}); should replications
+      be dispatched to the parallel workers dynamically (i.e., load balanced)? When \code{TRUE}
+      each replication is sent to the next available worker as soon as it completes its
+      previous replication, which avoids idle cores when the replications have
+      heterogeneous run-times (e.g., a single slow replication no longer stalls the
+      remaining workers). To keep the simulation reproducible under this dynamic scheduling
+      the supplied \code{seed} is expanded into one L'Ecuyer-CMRG stream (or sub-stream,
+      for the list-based seeds used by \code{\link{runArraySimulation}}) per
+      \emph{replication} rather than per worker node, and therefore the results are
+      identical regardless of the number of cores used (though they will differ from
+      runs performed with \code{use_load_balancing = FALSE}, whose seeding is tied to the
+      worker nodes). Applies to \code{parallel = TRUE} cluster computations and, via
+      single-element chunking (\code{future.chunk.size = 1}), to
+      \code{parallel = 'future'} (in the \code{future} case the results are unaffected
+      by this flag since \code{future.seed = TRUE} already assigns seeds per replication).
+      Note that when \code{mirai} is used the daemons are launched with mirai's
+      dispatcher, which performs the load balancing natively; however, user-supplied
+      \code{cl} objects built with \code{\link[mirai]{make_cluster}} are dispatcher-less
+      and will silently fall back to the static scheduling approach (supply
+      \code{ncores} instead to obtain load balancing with \code{mirai}).
+      When \code{mirai} is used, load balancing also applies when \code{progress = TRUE},
+      as the progress bar is updated as each replication completes. With
+      \code{control = list(use_mirai = FALSE)} and \code{progress = TRUE}, however, the
+      \code{pbapply} progress bar dispatches the replications in batches of \code{ncores}
+      (the per-replication seeds, and hence the results, are unaffected), so
+      \code{progress = FALSE} gives better load balancing there. Similarly, with
+      \code{use_load_balancing = FALSE} (and in versions prior to 2.29) the progress bar
+      dispatches the replications in batches of \code{ncores} and waits for each
+      batch to finish before sending the next, so a single slow replication leaves the
+      remaining workers idle.
+      Set to \code{FALSE} for the static scheduling behavior of
+      \code{SimDesign} versions prior to 2.29}
+
     \item{\code{stop_on_fatal}}{logical (default is \code{FALSE}); should the simulation be
       terminated immediately when
       the maximum number of consecutive errors (\code{max_errors}) is reached? If \code{FALSE},
@@ -602,8 +635,15 @@ in the simulation}
        See \code{\link{timeFormater}} for the input specifications; otherwise, can be
        specified as a \code{numeric} input reflecting the maximum time in seconds.
 
-       Note that when \code{parallel = TRUE} the \code{max_time} can only be checked on
-       a per condition basis.
+       The deadline is enforced per replication against wall-clock time
+       (including on parallel workers): replications that have not started by the
+       deadline are skipped, a replication in progress is interrupted at the
+       deadline and discarded as timed-out, and the completed replications are
+       returned. This keeps terminations as prompt as possible when an external
+       scheduler (e.g., SLURM) will forcibly kill the job at its allocation limit,
+       though note that R can only interrupt code at interpreter checkpoints, so
+       a replication executing long-running compiled code may still overrun the
+       deadline until control returns to R.
      }
 
      \item{\code{max_RAM}}{
