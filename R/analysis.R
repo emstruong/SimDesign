@@ -187,9 +187,40 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                 results <- try(if(is.character(cl)){
                     # internally launched mirai dispatcher daemons (cl holds
                     # the compute profile name; see runSimulation())
-                    mm <- mirai::mirai_map(jobs, used_mainsim, .args=args, .compute=cl[1L])
-                    checkForRemoteErrors.imp(mirai::collect_mirai(mm,
-                        options = c('.stop', if(progress) '.progress')))
+                    mm <- unclass(mirai::mirai_map(jobs, used_mainsim, .args=args,
+                                                   .compute=cl[1L]))
+                    if(progress){
+                        pb <- pbapply::startpb(0, length(mm))
+                        on.exit(pbapply::closepb(pb), add = TRUE)
+                    }
+                    # poll rather than block: replications still queued when every
+                    # daemon has died (e.g., segfaults or out-of-memory kills) would
+                    # otherwise never resolve and hang the session
+                    dead_checks <- 0L
+                    repeat{
+                        unres <- vapply(mm, mirai::unresolved, logical(1L))
+                        if(progress) pbapply::setpb(pb, sum(!unres))
+                        # a failed replication is fatal, so stop early
+                        if(!any(unres) || any(vapply(mm[!unres], \(m) inherits(m$data, 'try-error'),
+                                                     logical(1L)))) break
+                        alive <- isTRUE(mirai::status(.compute=cl[1L])$connections > 0L)
+                        dead_checks <- if(alive) 0L else dead_checks + 1L
+                        if(dead_checks >= 100L){    # ~10 seconds without live daemons
+                            mirai::stop_mirai(mm[unres])
+                            stop(sprintf('all mirai daemons terminated with %i replication(s) unevaluated',
+                                         sum(unres)), call.=FALSE)
+                        }
+                        Sys.sleep(.1)
+                    }
+                    if(any(unres)) mirai::stop_mirai(mm[unres])
+                    # bare errorValues mean a daemon died mid-replication
+                    val <- lapply(mm[!unres], \(m)
+                        if(mirai::is_error_value(m$data) && !mirai::is_mirai_error(m$data))
+                            structure(paste('mirai daemon lost (e.g., worker crash via segfault or',
+                                            'out-of-memory kill):', capture.output(print(m$data))),
+                                      class='try-error')
+                        else m$data)
+                    checkForRemoteErrors.imp(val)
                 } else if(progress){
                     # clusterMap() offers no progress bar; pbapply's bar dispatches
                     # in batches of length(cl), so this is only partially balanced.

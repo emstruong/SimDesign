@@ -102,3 +102,22 @@ test_that('load balanced dispatches are reproducible', {
     SimClean(dir())
 
 })
+
+test_that('crashed mirai daemons terminate the condition rather than hang', {
+
+    skip_if_not_installed('mirai')
+    skip_on_os('windows')
+    Design <- createDesign(N = 10)
+    Generate <- function(condition, fixed_objects) rnorm(condition$N)
+    Crash <- function(condition, dat, fixed_objects){
+        tools::pskill(Sys.getpid(), tools::SIGKILL)
+        c(m = mean(dat))
+    }
+    Summarise <- function(condition, results, fixed_objects) colMeans(results)
+    res <- suppressWarnings(
+        runSimulation(Design, replications = 20, generate = Generate,
+                      analyse = Crash, summarise = Summarise, parallel = TRUE,
+                      ncores = 2, verbose = FALSE, progress = FALSE))
+    expect_true(grepl('mirai daemon lost', res$FATAL_TERMINATION))
+
+})

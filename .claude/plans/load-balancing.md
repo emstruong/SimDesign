@@ -68,7 +68,8 @@ conflicts if the branches are independent.)
       `gen_replication_RNGseeds()` remains. Results are bit-identical to before.
       Trade-offs: PSOCK + progress = TRUE uses pbapply's batched bar (same seeds);
       invariant arguments are sent with each replication again (as upstream's
-      `pblapply()` path did); the all-daemons-died watchdog was dropped.
+      `pblapply()` path did). The all-daemons-died watchdog was then re-added
+      inline in `Analysis()` (polling loop, ~25 lines) with a crash test.
 
 ### In progress
 - (nothing)

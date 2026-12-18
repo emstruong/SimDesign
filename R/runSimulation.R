@@ -433,7 +433,7 @@
 #'       and will silently fall back to the static scheduling approach (supply
 #'       \code{ncores} instead to obtain load balancing with \code{mirai}).
 #'       When \code{mirai} is used, load balancing also applies when \code{progress = TRUE},
-#'       as \code{mirai}'s own progress bar is updated as each replication completes. With
+#'       as the progress bar is updated as each replication completes. With
 #'       \code{control = list(use_mirai = FALSE)} and \code{progress = TRUE}, however, the
 #'       \code{pbapply} progress bar dispatches the replications in batches of \code{ncores}
 #'       (the per-replication seeds, and hence the results, are unaffected), so
