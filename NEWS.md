@@ -2,6 +2,13 @@
 
 ## Changes in SimDesign 2.29
 
+- `SimCollect()` no longer mixes results across design conditions when
+  combining files that each contain more than one design row, which gave
+  incorrect summaries. Previously collected files of this type should be
+  collected again from the original files. Files whose design rows contain
+  different numbers of replications (e.g., after `max_time` was reached) can
+  now also be collected
+
 - `runSimulation()` can resume from the temporary file when the first design
   row was fatally terminated
 
