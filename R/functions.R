@@ -286,11 +286,11 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
     # per-replication RNG stream under load-balanced dispatch (see Analysis()),
     # supplied either directly or bundled with the index
     if (is.list(index)) {
-        rng_seed <- index$rng_seed
-        index <- index$index
+      rng_seed <- index$rng_seed
+      index <- index$index
     }
     if (!is.null(rng_seed)) {
-        assign('.Random.seed', rng_seed, envir = globalenv())
+      assign('.Random.seed', rng_seed, envir = globalenv())
     }
 
     # under mainsim_maxtime() a time-limit interruption raised inside the
@@ -299,8 +299,8 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
     # time limit, so a retry would otherwise run unbounded past max_time
     # (critical when an external scheduler will hard-kill the job)
     time_limit_hit <- function(msg) {
-        stop_on_time_limit &&
-            grepl('reached elapsed time limit|reached CPU time limit', msg)
+      stop_on_time_limit &&
+        grepl('reached elapsed time limit|reached CPU time limit', msg)
     }
 
     if(!is.null(p)) p(sprintf("replication = %g", index))
@@ -348,9 +348,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
         }
         if(is(simlist, 'try-error')){
             if (time_limit_hit(simlist[1L])) {
-                out <- NA
-                class(out) <- 'timed_out'
-                return(out)
+              out <- NA
+              class(out) <- 'timed_out'
+              return(out)
             }
             simlist[1L] <-
                 gsub('Error in generate\\(condition = condition, fixed_objects = fixed_objects) : \\n  ',
@@ -426,9 +426,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
         # if an error was detected in analyse(), try again
         if(is(res, 'try-error')){
             if (time_limit_hit(res[1L])) {
-                out <- NA
-                class(out) <- 'timed_out'
-                return(out)
+              out <- NA
+              class(out) <- 'timed_out'
+              return(out)
             }
             res[1L] <-
                 gsub('Error in analyse\\(dat = simlist, condition = condition, fixed_objects = fixed_objects) : \\n  ',
@@ -479,11 +479,11 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
 # terminations from schedulers such as SLURM before results could be saved).
 # Numeric references retain the legacy process-relative behaviour
 elapsed_since <- function(start) {
-    if (inherits(start, 'POSIXct')) {
-        as.numeric(difftime(Sys.time(), start, units = 'secs'))
-    } else {
-        unname(proc.time()['elapsed'] - start)
-    }
+  if (inherits(start, 'POSIXct')) {
+    as.numeric(difftime(Sys.time(), start, units = 'secs'))
+  } else {
+    unname(proc.time()['elapsed'] - start)
+  }
 }
 
 mainsim_maxtime <- function(max_time, max_time.start, ...){
@@ -501,8 +501,8 @@ mainsim_maxtime <- function(max_time, max_time.start, ...){
     # timed-out filter in Analysis() removes it (a surviving NULL corrupts
     # the results list and terminates with "subscript out of bounds")
     if (is.null(out)) {
-        out <- NA
-        class(out) <- 'timed_out'
+      out <- NA
+      class(out) <- 'timed_out'
     }
     out
 }

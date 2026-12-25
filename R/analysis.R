@@ -160,160 +160,159 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
             # (tasks are sent round-robin, possibly queuing behind a busy
             # daemon) and so fall back to static scheduling
             if (use_load_balancing && is(cl, 'miraiCluster')) {
-                use_load_balancing <- FALSE
+              use_load_balancing <- FALSE
             }
             if (use_load_balancing) {
-                # Replications are dispatched dynamically: each is sent to the
-                # next available worker so that replications with heterogeneous
-                # run-times do not leave the remaining workers idle. RNG streams
-                # are therefore assigned per *replication* rather than per
-                # worker node, making the results reproducible regardless of
-                # the number of cores or the job completion order
-                jobs <- data.frame(index = 1L:replications)
-                if (!is.null(seed)) {
-                    jobs$rng_seed <- gen_replication_RNGseeds(
-                        seed = seed,
-                        replications = replications
-                    )
-                }
-                args <- list(
-                    condition.row = condition.row,
-                    condition = condition,
-                    generate = Functions$generate,
-                    analyse = Functions$analyse,
-                    load_seed = load_seed,
-                    store_Random.seeds = store_Random.seeds,
-                    logging = logging,
-                    fixed_objects = fixed_objects,
-                    save = save,
-                    useGenerate = useGenerate,
-                    save_results_out_rootdir = save_results_out_rootdir,
-                    max_errors = max_errors,
-                    store_warning_seeds = store_warning_seeds,
-                    save_seeds = save_seeds,
-                    save_seeds_dirname = save_seeds_dirname,
-                    warnings_as_errors = warnings_as_errors,
-                    allow_na = allow_na,
-                    include_replication_index = include_replication_index,
-                    allow_nan = allow_nan,
-                    allow_gen_errors = allow_gen_errors,
-                    max_time.start = max_time.start,
-                    max_time = max_time,
-                    useAnalyseHandler = useAnalyseHandler,
-                    use_try = use_try
+              # Replications are dispatched dynamically: each is sent to the
+              # next available worker so that replications with heterogeneous
+              # run-times do not leave the remaining workers idle. RNG streams
+              # are therefore assigned per *replication* rather than per
+              # worker node, making the results reproducible regardless of
+              # the number of cores or the job completion order
+              jobs <- data.frame(index = 1L:replications)
+              if (!is.null(seed)) {
+                jobs$rng_seed <- gen_replication_RNGseeds(
+                  seed = seed,
+                  replications = replications
                 )
-                results <- try(
-                    if (is.character(cl)) {
-                        # internally launched mirai dispatcher daemons (cl holds
-                        # the compute profile name; see runSimulation())
-                        mm <- unclass(mirai::mirai_map(
-                            jobs,
-                            used_mainsim,
-                            .args = args,
-                            .compute = cl[1L]
+              }
+              args <- list(
+                condition.row = condition.row,
+                condition = condition,
+                generate = Functions$generate,
+                analyse = Functions$analyse,
+                load_seed = load_seed,
+                store_Random.seeds = store_Random.seeds,
+                logging = logging,
+                fixed_objects = fixed_objects,
+                save = save,
+                useGenerate = useGenerate,
+                save_results_out_rootdir = save_results_out_rootdir,
+                max_errors = max_errors,
+                store_warning_seeds = store_warning_seeds,
+                save_seeds = save_seeds,
+                save_seeds_dirname = save_seeds_dirname,
+                warnings_as_errors = warnings_as_errors,
+                allow_na = allow_na,
+                include_replication_index = include_replication_index,
+                allow_nan = allow_nan,
+                allow_gen_errors = allow_gen_errors,
+                max_time.start = max_time.start,
+                max_time = max_time,
+                useAnalyseHandler = useAnalyseHandler,
+                use_try = use_try
+              )
+              results <- try(
+                if (is.character(cl)) {
+                  # internally launched mirai dispatcher daemons (cl holds
+                  # the compute profile name; see runSimulation())
+                  mm <- unclass(mirai::mirai_map(
+                    jobs,
+                    used_mainsim,
+                    .args = args,
+                    .compute = cl[1L]
+                  ))
+                  if (progress) {
+                    pb <- pbapply::startpb(0, length(mm))
+                    on.exit(pbapply::closepb(pb), add = TRUE)
+                  }
+                  # poll rather than block: replications still queued
+                  # when every daemon has died (e.g., segfaults or
+                  # out-of-memory kills) would otherwise never resolve
+                  # and hang the session
+                  dead_checks <- 0L
+                  repeat {
+                    unres <- vapply(mm, mirai::unresolved, logical(1L))
+                    if (progress) {
+                      pbapply::setpb(pb, sum(!unres))
+                    }
+                    # a failed replication is fatal, so stop early
+                    if (
+                      !any(unres) ||
+                        any(vapply(
+                          mm[!unres],
+                          \(m) inherits(m$data, 'try-error'),
+                          logical(1L)
                         ))
-                        if (progress) {
-                            pb <- pbapply::startpb(0, length(mm))
-                            on.exit(pbapply::closepb(pb), add = TRUE)
-                        }
-                        # poll rather than block: replications still queued
-                        # when every daemon has died (e.g., segfaults or
-                        # out-of-memory kills) would otherwise never resolve
-                        # and hang the session
-                        dead_checks <- 0L
-                        repeat {
-                            unres <- vapply(mm, mirai::unresolved, logical(1L))
-                            if (progress) {
-                                pbapply::setpb(pb, sum(!unres))
-                            }
-                            # a failed replication is fatal, so stop early
-                            if (
-                                !any(unres) ||
-                                    any(vapply(
-                                        mm[!unres],
-                                        \(m) inherits(m$data, 'try-error'),
-                                        logical(1L)
-                                    ))
-                            ) {
-                                break
-                            }
-                            alive <- isTRUE(
-                                mirai::status(.compute = cl[1L])$connections >
-                                    0L
-                            )
-                            dead_checks <- if (alive) 0L else dead_checks + 1L
-                            if (dead_checks >= 100L) {
-                                # ~10 seconds without live daemons
-                                mirai::stop_mirai(mm[unres])
-                                stop(
-                                    sprintf(
-                                        'all mirai daemons terminated with %i replication(s) unevaluated',
-                                        sum(unres)
-                                    ),
-                                    call. = FALSE
-                                )
-                            }
-                            Sys.sleep(0.1)
-                        }
-                        if (any(unres)) {
-                            mirai::stop_mirai(mm[unres])
-                        }
-                        # bare errorValues mean a daemon died mid-replication
-                        val <- lapply(mm[!unres], \(m) {
-                            if (
-                                mirai::is_error_value(m$data) &&
-                                    !mirai::is_mirai_error(m$data)
-                            ) {
-                                structure(
-                                    paste(
-                                        'mirai daemon lost (e.g., worker crash via segfault or',
-                                        'out-of-memory kill):',
-                                        capture.output(print(m$data))
-                                    ),
-                                    class = 'try-error'
-                                )
-                            } else {
-                                m$data
-                            }
-                        })
-                        checkForRemoteErrors.imp(val)
-                    } else if (progress) {
-                        # clusterMap() offers no progress bar; pbapply's bar
-                        # dispatches in batches of length(cl), so this is only
-                        # partially balanced. Each job carries its own seed,
-                        # keeping results identical to progress = FALSE
-                        X <- if (is.null(jobs$rng_seed)) {
-                            jobs$index
-                        } else {
-                            Map(
-                                function(index, rng_seed) {
-                                    list(index = index, rng_seed = rng_seed)
-                                },
-                                jobs$index,
-                                jobs$rng_seed
-                            )
-                        }
-                        do.call(
-                            pbapply::pblapply,
-                            c(list(X = X, FUN = used_mainsim, cl = cl), args)
-                        )
+                    ) {
+                      break
+                    }
+                    alive <- isTRUE(
+                      mirai::status(.compute = cl[1L])$connections > 0L
+                    )
+                    dead_checks <- if (alive) 0L else dead_checks + 1L
+                    if (dead_checks >= 100L) {
+                      # ~10 seconds without live daemons
+                      mirai::stop_mirai(mm[unres])
+                      stop(
+                        sprintf(
+                          'all mirai daemons terminated with %i replication(s) unevaluated',
+                          sum(unres)
+                        ),
+                        call. = FALSE
+                      )
+                    }
+                    Sys.sleep(0.1)
+                  }
+                  if (any(unres)) {
+                    mirai::stop_mirai(mm[unres])
+                  }
+                  # bare errorValues mean a daemon died mid-replication
+                  val <- lapply(mm[!unres], \(m) {
+                    if (
+                      mirai::is_error_value(m$data) &&
+                        !mirai::is_mirai_error(m$data)
+                    ) {
+                      structure(
+                        paste(
+                          'mirai daemon lost (e.g., worker crash via segfault or',
+                          'out-of-memory kill):',
+                          capture.output(print(m$data))
+                        ),
+                        class = 'try-error'
+                      )
                     } else {
-                        do.call(
-                            parallel::clusterMap,
-                            c(
-                                list(
-                                    cl = cl,
-                                    fun = used_mainsim,
-                                    MoreArgs = args,
-                                    SIMPLIFY = FALSE,
-                                    .scheduling = 'dynamic'
-                                ),
-                                as.list(jobs)
-                            )
-                        )
-                    },
-                    TRUE
-                )
+                      m$data
+                    }
+                  })
+                  checkForRemoteErrors.imp(val)
+                } else if (progress) {
+                  # clusterMap() offers no progress bar; pbapply's bar
+                  # dispatches in batches of length(cl), so this is only
+                  # partially balanced. Each job carries its own seed,
+                  # keeping results identical to progress = FALSE
+                  X <- if (is.null(jobs$rng_seed)) {
+                    jobs$index
+                  } else {
+                    Map(
+                      function(index, rng_seed) {
+                        list(index = index, rng_seed = rng_seed)
+                      },
+                      jobs$index,
+                      jobs$rng_seed
+                    )
+                  }
+                  do.call(
+                    pbapply::pblapply,
+                    c(list(X = X, FUN = used_mainsim, cl = cl), args)
+                  )
+                } else {
+                  do.call(
+                    parallel::clusterMap,
+                    c(
+                      list(
+                        cl = cl,
+                        fun = used_mainsim,
+                        MoreArgs = args,
+                        SIMPLIFY = FALSE,
+                        .scheduling = 'dynamic'
+                      ),
+                      as.list(jobs)
+                    )
+                  )
+                },
+                TRUE
+              )
             } else {
             if(!is.null(seed)){
                 if(is.list(seed)){

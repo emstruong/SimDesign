@@ -626,9 +626,9 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
         }
         if(!useFuture){
             parallel::clusterExport(
-                cl = cl,
-                export_funs,
-                envir = attr(export_funs, 'envir')
+              cl = cl,
+              export_funs,
+              envir = attr(export_funs, 'envir')
             )
             parallel::clusterExport(cl=cl, "ANALYSE_FUNCTIONS", envir = environment())
             if(verbose > 0 && verbose < 2)
