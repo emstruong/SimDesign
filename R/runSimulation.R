@@ -1235,7 +1235,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     }
     if(is.null(control$use_mirai)) control$use_mirai <- TRUE
     if(!requireNamespace("mirai", quietly = TRUE)) control$use_mirai <- FALSE
-    if(is.null(control$use_load_balancing)) control$use_load_balancing <- TRUE
+    if (is.null(control$use_load_balancing)) control$use_load_balancing <- TRUE
     if(is.null(control$global_fun_level)) control$global_fun_level <- 2
     if(is.null(control$useAnalyseHandler)) control$useAnalyseHandler <- TRUE
     useAnalyseHandler <- control$useAnalyseHandler
@@ -1552,15 +1552,22 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         if(!useFuture && is.null(cl)){
             if(control$use_mirai){
                 if(requireNamespace("mirai", quietly = TRUE)){
-                    if(control$use_load_balancing){
+                    if (control$use_load_balancing) {
                         # mirai::make_cluster() objects are dispatcher-less and
                         # therefore cannot load balance, so launch dispatcher
                         # daemons under a private compute profile instead. cl
                         # holds the profile name once per daemon, so that
                         # length(cl) gives the number of cores
                         cl <- rep(basename(tempfile('SimDesign')), ncores)
-                        mirai::daemons(ncores, dispatcher = TRUE, .compute = cl[1L])
-                        on.exit(mirai::daemons(0L, .compute = cl[1L]), add = TRUE)
+                        mirai::daemons(
+                            ncores,
+                            dispatcher = TRUE,
+                            .compute = cl[1L]
+                        )
+                        on.exit(
+                            mirai::daemons(0L, .compute = cl[1L]),
+                            add = TRUE
+                        )
                     } else {
                         cl <- mirai::make_cluster(ncores)
                         on.exit(mirai::stop_cluster(cl), add = TRUE)
@@ -1575,22 +1582,42 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 cl <- parallel::makeCluster(ncores, type=type)
                 # try() so that a dead worker node at teardown cannot raise
                 # an uncaught error that discards the assembled results
-                on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
+                on.exit(
+                    try(parallel::stopCluster(cl), silent = TRUE),
+                    add = TRUE
+                )
             }
         }
         if(!useFuture){
-            internal_funs <- c(if(!is.null(GENERATE_FUNCTIONS)) "GENERATE_FUNCTIONS",
-                               "ANALYSE_FUNCTIONS", "TRY_ALL_ANALYSE",
-                               if(!is.null(prepare)) "prepare")
-            if(is.character(cl)){
-                exports <- c(if(length(export_funs))
-                                 mget(export_funs, envir = attr(export_funs, 'envir')),
-                             mget(internal_funs, envir = environment()))
-                mirai::everywhere(list2env(exports, envir = globalenv()),
-                                  .args = list(exports = exports), .compute = cl[1L])
+            internal_funs <- c(
+                if (!is.null(GENERATE_FUNCTIONS)) "GENERATE_FUNCTIONS",
+                "ANALYSE_FUNCTIONS",
+                "TRY_ALL_ANALYSE",
+                if (!is.null(prepare)) "prepare"
+            )
+            if (is.character(cl)) {
+                exports <- c(
+                    if (length(export_funs)) {
+                        mget(export_funs, envir = attr(export_funs, 'envir'))
+                    },
+                    mget(internal_funs, envir = environment())
+                )
+                mirai::everywhere(
+                    list2env(exports, envir = globalenv()),
+                    .args = list(exports = exports),
+                    .compute = cl[1L]
+                )
             } else {
-                parallel::clusterExport(cl=cl, export_funs, envir = attr(export_funs, 'envir'))
-                parallel::clusterExport(cl=cl, internal_funs, envir = environment())
+                parallel::clusterExport(
+                    cl = cl,
+                    export_funs,
+                    envir = attr(export_funs, 'envir')
+                )
+                parallel::clusterExport(
+                    cl = cl,
+                    internal_funs,
+                    envir = environment()
+                )
             }
             if(verbose)
                 message(sprintf("\nNumber of cores used in cluster: %i", length(cl)))
@@ -1702,14 +1729,22 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
         if(!length(tmp)) tmp <- 'stats'
         if(!useFuture){
             if(parallel){
-                if(is.character(cl)){
-                    mirai::everywhere(load_packages(packages),
-                                      .args = list(load_packages=load_packages, packages=packages),
-                                      .compute = cl[1L])
+                if (is.character(cl)) {
+                    mirai::everywhere(
+                        load_packages(packages),
+                        .args = list(
+                            load_packages = load_packages,
+                            packages = packages
+                        ),
+                        .compute = cl[1L]
+                    )
                 } else {
-                    parallel::parSapply(cl, 1L:(length(cl)*2),
-                                        function(ind, packages) load_packages(packages),
-                                        packages=packages)
+                    parallel::parSapply(
+                        cl,
+                        1L:(length(cl) * 2),
+                        function(ind, packages) load_packages(packages),
+                        packages = packages
+                    )
                 }
             }
         } else {
@@ -1722,12 +1757,18 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 try(future.apply::future_lapply(rep(tmp[i], each=future::nbrOfWorkers()*2),
                                             get_packages))
                 } else if(parallel){
-                if(is.character(cl)){
-                    try(table(unlist(mirai::mirai_map(rep(tmp[i], each=length(cl)*2),
-                                                      get_packages, .compute=cl[1L])[])))
+                if (is.character(cl)) {
+                    try(table(unlist(mirai::mirai_map(
+                        rep(tmp[i], each = length(cl) * 2),
+                        get_packages,
+                        .compute = cl[1L]
+                    )[])))
                 } else {
-                    try(table(parallel::parSapply(cl, rep(tmp[i], each=length(cl)*2),
-                                                  get_packages)))
+                    try(table(parallel::parSapply(
+                        cl,
+                        rep(tmp[i], each = length(cl) * 2),
+                        get_packages
+                    )))
                 }
             }
             if(tmp[i] == 'stats') next
@@ -1792,7 +1833,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                                          progress=progress, store_results=FALSE, use_try=use_try,
                                          stop_on_fatal=stop_on_fatal, max_time=max_time, max_RAM=max_RAM,
                                          allow_gen_errors=!SimSolveRun, logging=control$logging,
-                                         use_load_balancing=control$use_load_balancing)
+                                         use_load_balancing = control$use_load_balancing)
             if(is(Result_list[[i]], 'SimDesign_row_timed_out')){
                 terminated_early <- row_timed_out <- TRUE
                 break
@@ -1841,7 +1882,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                             progress=progress, store_results=store_results, use_try=use_try,
                             stop_on_fatal=stop_on_fatal, max_time=max_time, max_RAM=max_RAM,
                             allow_gen_errors=!SimSolveRun, logging=control$logging,
-                            use_load_balancing=control$use_load_balancing)
+                            use_load_balancing = control$use_load_balancing)
             if(is(tmp, 'SimDesign_row_timed_out')){
                 terminated_early <- row_timed_out <- TRUE
                 break

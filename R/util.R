@@ -57,16 +57,17 @@ parent_env_fun <- function(level=2){
         nms <- ls(envir = parent.frame(lev))
         is_fun <- sapply(nms, function(x, envir) is.function(get(x, envir=envir)),
                          envir = parent.frame(lev))
-        if(any(is_fun)){
+        if (any(is_fun)) {
             ret <- c(ret, nms[is_fun])
             # frames closer to the runSimulation() call take precedence
             # over more distant ones when names are duplicated, matching
             # the historical get() resolution order
-            for(nm in nms[is_fun])
+            for (nm in nms[is_fun]) {
                 assign(nm, get(nm, envir = parent.frame(lev)), envir = objs)
+            }
         }
     }
-    if(!is.null(ret)){
+    if (!is.null(ret)) {
         ret <- unique(ret)
         attr(ret, 'envir') <- objs
     }
@@ -826,21 +827,35 @@ checkForRemoteErrors.imp <- utils::getFromNamespace('checkForRemoteErrors',
 # seeds give successive streams (as parallel::clusterSetRNGStream() does per
 # node), while the list-based seeds of runArraySimulation() give successive
 # sub-streams within the condition's stream
-gen_replication_RNGseeds <- function(seed, replications){
-    if(is.list(seed)){
+gen_replication_RNGseeds <- function(seed, replications) {
+    if (is.list(seed)) {
         first <- seed[[1L]]
         nextRNG <- parallel::nextRNGSubStream
     } else {
-        oldseed <- if(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
-            get(".Random.seed", envir = .GlobalEnv, inherits = FALSE) else NULL
+        oldseed <- if (
+            exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+        ) {
+            get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+        } else {
+            NULL
+        }
         oldkind <- RNGkind()[1L]
         set.seed(seed, kind = "L'Ecuyer-CMRG")
         first <- .Random.seed
-        if(!is.null(oldseed)) assign(".Random.seed", oldseed, envir = .GlobalEnv)
-        else { RNGkind(oldkind); set.seed(NULL) }
+        if (!is.null(oldseed)) {
+            assign(".Random.seed", oldseed, envir = .GlobalEnv)
+        } else {
+            RNGkind(oldkind)
+            set.seed(NULL)
+        }
         nextRNG <- parallel::nextRNGStream
     }
-    Reduce(function(s, i) nextRNG(s), seq_len(replications - 1L), first, accumulate = TRUE)
+    Reduce(
+        function(s, i) nextRNG(s),
+        seq_len(replications - 1L),
+        first,
+        accumulate = TRUE
+    )
 }
 
 valid_results <- function(x)

@@ -301,9 +301,7 @@ test_that('lists', {
 
 })
 
-
 test_that('parallel arrays export non-global user functions', {
-
     library(SimDesign)
 
     # functions here live in the test_that() frame, not .GlobalEnv; the
@@ -313,20 +311,29 @@ test_that('parallel arrays export non-global user functions', {
     gen_helper <- function(N) rnorm(N)
     Generate <- function(condition, fixed_objects) gen_helper(condition$N)
     Analyse <- function(condition, dat, fixed_objects) c(mean = mean(dat))
-    Summarise <- function(condition, results, fixed_objects)
+    Summarise <- function(condition, results, fixed_objects) {
         c(mu = mean(results[, "mean"]))
+    }
 
     tmpdir <- tempfile()
     dir.create(tmpdir)
     owd <- setwd(tmpdir)
     on.exit(setwd(owd), add = TRUE)
-    arr <- runArraySimulation(Design, replications = 2, generate = Generate,
-                              analyse = Analyse, summarise = Summarise,
-                              iseed = 1234, arrayID = 1, filename = 'arr',
-                              parallel = TRUE, ncores = 2, verbose = FALSE)
+    arr <- runArraySimulation(
+        Design,
+        replications = 2,
+        generate = Generate,
+        analyse = Analyse,
+        summarise = Summarise,
+        iseed = 1234,
+        arrayID = 1,
+        filename = 'arr',
+        parallel = TRUE,
+        ncores = 2,
+        verbose = FALSE
+    )
     expect_true(is.finite(arr$mu))
     SimClean(dir())
-
 })
 
 test_that('runArraySimulation progress default', {
