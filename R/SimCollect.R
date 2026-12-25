@@ -373,36 +373,60 @@ SimCollect <- function(dir=NULL, files = NULL, filename = NULL, simobj=NULL,
             }
             ret$SIM_TIME <- ret$SIM_TIME + readin[[i]]$SIM_TIME
         }
-        if(!replications_only){
+        if (!replications_only) {
             dnames <- SimExtract(readin[[1L]], what = 'design')
-            sumfun <- if(is.null(summarise))
-                attr(readin[[1L]], 'extra_info')$functions$Summarise else summarise
+            sumfun <- if (is.null(summarise)) {
+                attr(readin[[1L]], 'extra_info')$functions$Summarise
+            } else {
+                summarise
+            }
             fo <- attr(readin[[1L]], 'extra_info')$fixed_objects
             # results from each file, pooled within each design row
             row_results <- lapply(readin, split_results)
-            row_results <- lapply(seq_len(nrow(ret)), function(row)
-                pool_results(lapply(row_results, `[[`, row)))
-            for(row in seq_len(nrow(ret))){
+            row_results <- lapply(seq_len(nrow(ret)), function(row) {
+                pool_results(lapply(row_results, `[[`, row))
+            })
+            for (row in seq_len(nrow(ret))) {
                 tmp_results <- row_results[[row]]
-                if(is.data.frame(tmp_results)){
-                    start <- max(c(which(colnames(tmp_results) == colnames(dnames)[length(dnames)]) + 1, 1))
-                    tmp_results <- tmp_results[ , start:ncol(tmp_results), drop=FALSE]
+                if (is.data.frame(tmp_results)) {
+                    start <- max(c(
+                        which(
+                            colnames(tmp_results) ==
+                                colnames(dnames)[length(dnames)]
+                        ) +
+                            1,
+                        1
+                    ))
+                    tmp_results <- tmp_results[,
+                        start:ncol(tmp_results),
+                        drop = FALSE
+                    ]
                 }
-                summarised <- sumfun(condition=dnames[row,], results=tmp_results,
-                                     fixed_objects=fo)
-                if(any(names(ret) == 'SUMMARISE'))
+                summarised <- sumfun(
+                    condition = dnames[row, ],
+                    results = tmp_results,
+                    fixed_objects = fo
+                )
+                if (any(names(ret) == 'SUMMARISE')) {
                     ret$SUMMARISE[row] <- list(summarised)
-                else ret[row, pick] <- matrix(summarised, 1)
+                } else {
+                    ret[row, pick] <- matrix(summarised, 1)
+                }
             }
-            if(has_stored_results){
+            if (has_stored_results) {
                 # a single design row of list results may have been stored
                 # without the outer list (see runArraySimulation())
-                unnested <- nrow(ret) == 1L && !is.data.frame(row_results[[1L]]) &&
+                unnested <- nrow(ret) == 1L &&
+                    !is.data.frame(row_results[[1L]]) &&
                     length(attr(readin[[1L]], 'extra_info')$stored_results) > 1L
                 attr(ret, 'extra_info')$stored_results <-
-                    if(is.data.frame(row_results[[1L]])) dplyr::bind_rows(row_results)
-                    else if(unnested) row_results[[1L]]
-                    else row_results
+                    if (is.data.frame(row_results[[1L]])) {
+                        dplyr::bind_rows(row_results)
+                    } else if (unnested) {
+                        row_results[[1L]]
+                    } else {
+                        row_results
+                    }
             }
         }
         if(has_stored_results)
@@ -492,25 +516,36 @@ SimCollect <- function(dir=NULL, files = NULL, filename = NULL, simobj=NULL,
 }
 
 # split stored results into a list with one element per design row
-split_results <- function(obj){
+split_results <- function(obj) {
     results <- SimResults(obj)
-    if(nrow(obj) == 1L) return(list(results))
+    if (nrow(obj) == 1L) {
+        return(list(results))
+    }
     # lists already contain one element per design row, unless the object was
     # itself collected from runArraySimulation() files
-    if(!is.data.frame(results) && length(results) == nrow(obj))
+    if (!is.data.frame(results) && length(results) == nrow(obj)) {
         return(unname(results))
+    }
     reps <- obj$REPLICATIONS
-    reps[is.na(reps)] <- 0L      # fatally terminated rows store no results
-    if(sum(reps) != NROW(results))
-        stop('Number of stored results does not match the REPLICATIONS column',
-             call.=FALSE)
-    unname(split(results, factor(rep(seq_along(reps), times=reps),
-                                 levels=seq_along(reps))))
+    reps[is.na(reps)] <- 0L # fatally terminated rows store no results
+    if (sum(reps) != NROW(results)) {
+        stop(
+            'Number of stored results does not match the REPLICATIONS column',
+            call. = FALSE
+        )
+    }
+    unname(split(
+        results,
+        factor(rep(seq_along(reps), times = reps), levels = seq_along(reps))
+    ))
 }
 
-pool_results <- function(results){
-    if(is.data.frame(results[[1L]])) dplyr::bind_rows(results)
-    else do.call(c, results)
+pool_results <- function(results) {
+    if (is.data.frame(results[[1L]])) {
+        dplyr::bind_rows(results)
+    } else {
+        do.call(c, results)
+    }
 }
 
 subset_results <- function(obj, select){
