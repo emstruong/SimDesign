@@ -321,6 +321,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                                             fixed_objects=fixed_objects), warning=wHandler), TRUE)
             else generate(condition=condition, fixed_objects=fixed_objects)
         } else NA
+        if (inherits(simlist, 'try-error') && past_deadline()) {
+            return(timed_out())
+        }
         if(!use_try){
             if(inherits(simlist, 'try-error')){
                 .GlobalEnv$.Random.seed <- current_Random.seed
@@ -353,6 +356,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                fixed_objects=fixed_objects), warning=wHandler), silent=TRUE)
         else try(analyse(dat=simlist, condition=condition,
                          fixed_objects=fixed_objects), silent=TRUE)
+        if (inherits(res, 'try-error') && past_deadline()) {
+            return(timed_out())
+        }
         if(!valid_results(res))
             stop("Invalid object returned from Analyse()", call.=FALSE)
         end_time <- proc.time()[3L]
@@ -404,6 +410,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
 
         # if an error was detected in analyse(), try again
         if(inherits(res, 'try-error')){
+            if (past_deadline()) {
+                return(timed_out())
+            }
             res[1L] <-
                 gsub('Error in analyse\\(dat = simlist, condition = condition, fixed_objects = fixed_objects) : \\n  ',
                      replacement = '', res[1L])
@@ -445,16 +454,31 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
     }
 }
 
+timed_out <- function() structure(NA, class = 'timed_out')
+
+# TRUE when max_time was reached during the current replication
+past_deadline <- function() {
+    isTRUE(as.numeric(Sys.time()) >= .SIMDENV$deadline)
+}
+
 # max_time.start is in seconds on the system clock, as proc.time() is relative to the start of
 # each R process and so differs between this session and the workers
 mainsim_maxtime <- function(max_time, max_time.start, ...){
     time_left <- max_time - (as.numeric(Sys.time()) - max_time.start)
-    if(time_left <= 0){
-        out <- NA
-        class(out) <- 'timed_out'
-        return(out)
+    if (time_left <= 0) {
+        return(timed_out())
     }
-    with_time_limit(mainsim(...), time_left)
+    # The time limit is signalled as an ordinary error, which the try() calls
+    # around the user-defined functions catch. The deadline is what allows these
+    # to be told apart from genuine errors, which are redrawn
+    .SIMDENV$deadline <- max_time.start + max_time
+    on.exit(assign('deadline', NULL, envir = .SIMDENV), add = TRUE)
+    # the limit can also be reached while with_time_limit() itself is exiting, in
+    # which case the error is not caught by with_time_limit()
+    tryCatch(
+        with_time_limit(mainsim(...), time_left),
+        error = function(e) if (past_deadline()) timed_out() else stop(e)
+    )
 }
 
 # Returns NULL, with a warning, when expr takes longer than timeout seconds. As

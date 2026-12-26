@@ -58,6 +58,20 @@
   rather than 0, and `reSummarise()` no longer passes this column to the
   `summarise` function
 
+- Several fixes for replications cut off by `max_time`:
+    - `SimSolve()` now records, and weights by, the number of replications
+      that were evaluated rather than the number requested. It also no longer
+      throws "subscript out of bounds". For `method = 'Brent'` and
+      `'bisection'`, `total.replications` now counts every evaluation of the
+      root function, including those at the interval end points
+    - reaching `max_time` inside `generate()` or `analyse()` is no longer
+      counted in `ERRORS`, nor is the replication redrawn without a time limit
+    - design rows cut off part way through are now always evaluated again when
+      `runSimulation()` resumes from its temporary file, continuing from the
+      saved replications when `save_details = list(checkpoint)` is used
+    - the design row is no longer discarded as a fatal termination if the time
+      limit is reached while the internal timer is being reset
+
 ## Changes in SimDesign 2.29
 
 - `runSimulation()` can resume from the temporary file when the first design
