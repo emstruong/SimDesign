@@ -187,6 +187,8 @@ PBA <- function(f.root, interval, ..., p = .6,
         k.success <- FromSimSolve$k.success
         k.successes <- 0L
         lastSolve <- FromSimSolve$lastSolve
+        # replications evaluated per iteration, updated as iterations complete
+        obs_reps <- replications
     } else{
         interpolate <- FALSE
         interpolate.burnin <- NULL
@@ -230,6 +232,9 @@ PBA <- function(f.root, interval, ..., p = .6,
         # continuation
         root_info <- attr(lastSolve, 'root')[[1]]
         iter <- root_info$iter
+        obs_reps[seq_len(iter)] <- dplyr::bind_rows(
+            root_info$stored_history
+        )$reps
         fx <- log(root_info$fx)
         x <- root_info$x
         medhistory <- root_info$medhistory
@@ -262,6 +267,9 @@ PBA <- function(f.root, interval, ..., p = .6,
             bool.f(f.root=f.root, med, integer=integer,
                    .SIMDENV = .SIMDENV, replications=replications[iter], ...)
         else bool.f(f.root=f.root, med, integer=integer, ...)
+        if (!is.null(FromSimSolve)) {
+            obs_reps[iter] <- .SIMDENV$obs_reps
+        }
         z <- feval[1]
         roothistory[iter] <- feval[2]
         if(z){
@@ -269,7 +277,7 @@ PBA <- function(f.root, interval, ..., p = .6,
         } else {
             fx <- fx + ifelse(x >= med, logq, logp)
         }
-        w <- if(!is.null(FromSimSolve)) 1/sqrt(replications) else rep(1/iter, iter)
+        w <- if(!is.null(FromSimSolve)) 1/sqrt(obs_reps) else rep(1/iter, iter)
         e.froot <- sum(roothistory[iter:1L] * w[iter:1] / sum(w[iter:1]))
 
         if(interpolate && iter > interpolate.after && iter > interpolate.burnin){
@@ -316,7 +324,7 @@ PBA <- function(f.root, interval, ..., p = .6,
                     k.successes <- max(c(k.successes - 1L, 0L))
                 }
             } else k.successes <- 0L
-            if(sum(replications[1L:iter]) < min.total.reps)
+            if(sum(obs_reps[1L:iter]) < min.total.reps)
                 k.successes <- 0L
             glmpred.last <- glmpred
         }
@@ -329,7 +337,7 @@ PBA <- function(f.root, interval, ..., p = .6,
             else cat(sprintf("\rIter: %i; Median = %.3f", iter, med))
             cat(sprintf("; E(f(x)) = %.2f", abs(e.froot)))
             if(!is.null(FromSimSolve))
-                cat('; Total.reps =', sum(replications[1L:iter]))
+                cat('; Total.reps =', sum(obs_reps[1L:iter]))
             if(interpolate && iter > interpolate.after && !is.na(glmpred[1L]))
                 cat(sprintf(paste0('; k.tol = %i; Pred = %',
                                    if(integer) ".1f" else ".3f"),
@@ -394,7 +402,7 @@ PBA <- function(f.root, interval, ..., p = .6,
                 time=as.numeric(proc.time()[3L]-start_time),
                 burnin=interpolate.burnin, b=dots$b,
                 predCIs=predCIs[-1L], predCIs_root=predCIs_root)
-    if(!is.null(FromSimSolve)) ret$total.replications <- sum(replications[1L:iter])
+    if(!is.null(FromSimSolve)) ret$total.replications <- sum(obs_reps[1L:iter])
     class(ret) <- 'PBA'
     ret
 }
@@ -468,11 +476,11 @@ bool.f <- function(f.root, median, integer, .SIMDENV = NULL, ...){
             whc <- which(median == .SIMDENV$stored_medhistory)
             whc <- whc[-1L]
             if(length(whc)){
-                dots <- list(...)
+                obs_reps <- .SIMDENV$obs_reps
                 cmp <- dplyr::bind_rows(.SIMDENV$stored_history[whc])
                 valp <- sum((cmp$y - .SIMDENV$FromSimSolve$b) * cmp$reps,
-                            val * dots$replications) /
-                    sum(cmp$reps, dots$replications)
+                            val * obs_reps) /
+                    sum(cmp$reps, obs_reps)
             }
         }
     }

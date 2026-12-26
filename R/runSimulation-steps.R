@@ -302,10 +302,15 @@ resume_rows <- function(design, files, resume.row, verbose)
         # dropped when changing the number of rows
         attr(Result_list, 'SimDesign_names') <- SimDesign_names
     }
-    pick_tmp <- min(c(which(sapply(Result_list, is.null)), nrow(design)))
-    if(pick_tmp > 1)                 # TODO 2nd test can throw false positives
-        if(any(colnames(Result_list[[pick_tmp - 1]]) == 'FATAL_TERMINATION' |
-               grepl('reached elapsed time limit', colnames(Result_list[[pick_tmp - 1]]))))
+    # rows cut off by max_time are evaluated again
+    incomplete <- vapply(
+        Result_list,
+        function(x) is.null(x) || isTRUE(attr(x, 'incomplete_row')),
+        logical(1L)
+    )
+    pick_tmp <- min(c(which(incomplete), nrow(design)))
+    if(pick_tmp > 1)
+        if(any(colnames(Result_list[[pick_tmp - 1]]) == 'FATAL_TERMINATION'))
             pick_tmp <- pick_tmp - 1
 
     strip_root <- function(x){
@@ -408,7 +413,6 @@ run_rows <- function(analyse_row, design, rows, Result_list, replications, summa
         } else {
             if(SimSolveRun)
                 return(list(SimSolve=SimSolve_value(result, condition=condition,
-                                                    replications=replications[i],
                                                     summarise=summarise,
                                                     fixed_objects=fixed_objects)))
             Result_list[[i]] <- as_result_row(result, design_row=design[i, ],
@@ -418,7 +422,11 @@ run_rows <- function(analyse_row, design, rows, Result_list, replications, summa
             Result_list[[i]]$SIM_TIME <- time1 - time0 + sum(attr(result, 'saved_time'))
             if(save){
                 save_tempfile(Result_list, row=i, files=files)
-                remove_checkpoints(files, row=i)
+                # kept when max_time was reached, so that resuming continues the row
+                cut_off <- isTRUE(attr(result, 'incomplete_row'))
+                if (!cut_off || i == nrow(design)) {
+                    remove_checkpoints(files, row = i)
+                }
             }
         }
 
@@ -474,23 +482,34 @@ as_result_row <- function(result, design_row, store_results)
         attr(ret, 'full_results') <- attr(result, 'full_results')
     attr(ret, 'Random.seeds') <- attr(result, 'stored_Random.seeds')
     for(name in c('error_seeds', 'warning_seeds', 'summarise_list', 'prepare_Random.seed',
-                  'prepare_error_seed', 'generate_analyse_times', 'replication_index'))
+                  'prepare_error_seed', 'generate_analyse_times', 'replication_index',
+                  'incomplete_row'))
         attr(ret, name) <- attr(result, name)
     ret
 }
 
 # What SimSolve() needs from a row: the estimate, and summarise() per replication
-SimSolve_value <- function(result, condition, replications, summarise, fixed_objects)
+SimSolve_value <- function(result, condition, summarise, fixed_objects)
 {
     full_results <- attr(result, 'full_results')
-    summary_results <- sapply(1L:replications, function(i){
+    # may be fewer than requested when max_time is reached
+    obs_reps <- if (isList(full_results)) {
+        length(full_results)
+    } else {
+        nrow(full_results)
+    }
+    summary_results <- sapply(seq_len(obs_reps), function(i){
         summarise(condition=condition,
                   results=if(!is.data.frame(full_results) &&
                              is.list(full_results)) full_results[i]
                           else full_results[i, , drop=FALSE],
                   fixed_objects=fixed_objects)
     })
-    list(value=result[1L], summary_results=summary_results)
+    list(
+        value = result[1L],
+        summary_results = summary_results,
+        replications = obs_reps
+    )
 }
 
 # Update the temporary file. The replication results of each row go in a file of their own

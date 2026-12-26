@@ -541,7 +541,8 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     if(is.null(control$bolster)) control$bolster <- TRUE
     if(is.null(control$include_reps)) control$include_reps <- FALSE
     on.exit(.SIMDENV$stored_results <- .SIMDENV$stored_medhistory <-
-                .SIMDENV$stored_history <- .SIMDENV$include_reps <- NULL,
+                .SIMDENV$stored_history <- .SIMDENV$include_reps <-
+                .SIMDENV$obs_reps <- NULL,
             add = TRUE)
     on.exit(.SIMDENV$FromSimSolve <- NULL, add = TRUE)
     on.exit(.SIMDENV$ANALYSE_FUNCTIONS <- .SIMDENV$SimSolveInteger <- NULL,
@@ -588,15 +589,22 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
                              control=.SIMDENV$FromSimSolve$control, ...) |>
             manageWarnings(suppress="\'package:stats\' may not be available when loading")
         val <- ifelse(is.list(ret), ret[[1L]], ret[1L])
+        # number of replications evaluated, which max_time can make smaller
+        # than the number requested
+        obs_reps <- .SIMDENV$obs_reps <- ret$replications
         if(store){
             pick <- min(which(sapply(.SIMDENV$stored_results, is.null)))
             .SIMDENV$stored_results[[pick]] <- ret$summary_results
             .SIMDENV$stored_medhistory[pick] <- x
             .SIMDENV$stored_history[[pick]] <-
-                data.frame(y=val, x=x, reps=replications)
+                data.frame(y=val, x=x, reps=obs_reps)
         }
         ret <- val - b
         ret
+    }
+
+    total_reps <- function() {
+        sum(dplyr::bind_rows(.SIMDENV$stored_history)$reps)
     }
 
     if(missing(design))
@@ -711,7 +719,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
                                          tol=control$tol, maxiter=maxiter, ...))
             roots[[i]]$init.it <- roots[[i]]$estim.prec <- NULL
             roots[[i]]$integer <- integer
-            roots[[i]]$total.replications <- roots[[i]]$iter * replications[1L]
+            roots[[i]]$total.replications <- total_reps()
             roots[[i]]$time <- unname(time[1L])
         } else if(method == 'bisection'){
             time <- system.time(roots[[i]] <- bisection(root.fun,
@@ -721,7 +729,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
                                     tol=control$tol, maxiter=maxiter,
                                     check=check.interval, ...))
             roots[[i]]$integer <- integer
-            roots[[i]]$total.replications <- roots[[i]]$iter * replications[1L]
+            roots[[i]]$total.replications <- total_reps()
             roots[[i]]$time <- unname(time[1L])
         }
         tab <- .SIMDENV$stored_history[!sapply(.SIMDENV$stored_history, is.null)]
