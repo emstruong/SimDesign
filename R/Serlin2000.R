@@ -21,6 +21,10 @@
 #' @param CI confidence interval for \code{alpha} as a proportion. Default of 0.95
 #'   indicates a 95\% interval
 #'
+#' @return returns a \code{data.frame} with the critical values \code{CV1} and \code{CV2}. If
+#'   \code{p} is supplied there is one row per element, which also contains the test statistic,
+#'   its p-value, and whether the rate is considered robust
+#'
 #' @references
 #'
 #' Chalmers, R. P., & Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations
@@ -70,7 +74,7 @@ Serlin2000 <- function(p, alpha, delta, R, CI = .95){
         stopifnot(!missing(delta))
         sigma2 <- alpha * (1 - alpha) / R
         crit <- (abs(p - alpha) - delta) / sqrt(sigma2)
-        crit_p <- pnorm(abs(crit), lower.tail = FALSE) # one-tailed test
+        crit_p <- pnorm(crit) # one-tailed test; H0: |p - alpha| >= delta
         robust <- ifelse(crit_p > .1, "no",
                          ifelse(crit_p > .05, "maybe", "yes"))
         ret <- data.frame("p" = p,

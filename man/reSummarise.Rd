@@ -44,7 +44,11 @@ located within \code{dir} will be used}
 
   Alternatively, if \code{store_results = TRUE} in the \code{runSimulation()} execution then
   the final SimDesign object may be passed, where the generate-analyse information will be
-  extracted from the object instead}
+  extracted from the object instead
+
+  A single \code{tibble} with the results of several design conditions, as returned by
+  \code{\link{runSimulation}} without a \code{summarise} function, requires the \code{Design}
+  input as well}
 
 \item{Design}{(optional) if \code{results} input used, and design condition information
 important in the summarise step, then the original \code{design} object from
@@ -68,6 +72,10 @@ function after the generate-analyse replications are collected. Default is 1000}
 This is useful in output like \code{\link{runArraySimulation}} which contains all
 the simulation information as \code{.rds} files that should be carried over into the
 new files. Only applicable when input files are of class \code{'SimDesign'}}
+}
+\value{
+a \code{tibble} with the design conditions and the new summary statistics. If the
+  \code{summarise} function returns a list then these are stored in the list-column \code{SUMMARISE}
 }
 \description{
 When \code{runSimulation()} uses the option \code{save_results = TRUE}

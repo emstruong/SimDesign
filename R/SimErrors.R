@@ -14,6 +14,10 @@
 #'   This argument is passed to \code{\link{SimExtract}}. Set to \code{FALSE} to report
 #'   every distinct message
 #'
+#' @return a \code{data.frame} with the design conditions and the frequency of each error message or,
+#'   when \code{seeds = TRUE}, a \code{tibble} with the design conditions and a list-column \code{SEEDS}.
+#'   If there were no errors an empty \code{tibble} is returned
+#'
 #' @references
 #'
 #' Chalmers, R. P., & Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations
@@ -105,8 +109,8 @@ SimErrors <- function(obj, seeds=FALSE, subset=TRUE, fuzzy=TRUE){
         out <- vector('list', nrow(design))
         for(i in seq_along(pick)){
             p <- pick[i]
-            ecol <- eseeds[,grepl(paste0('Design_row_', p, '.'), colnames(eseeds))]
-            nms <- gsub(paste0('Design_row_', p, '..'), '', colnames(ecol))
+            ecol <- eseeds[,grepl(paste0('^Design_row_', p, '\\.'), colnames(eseeds))]
+            nms <- sub(paste0('^Design_row_', p, '\\.'), '', colnames(ecol))
             nms <- gsub("^[0-9]+", '', nms)
             nms <- gsub("\\.",' ', nms)
             nms <- gsub("^\\s+", "", nms)

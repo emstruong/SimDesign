@@ -54,7 +54,7 @@ Notice in this case that there are two `Analyse.#()` definitions constructed, an
 
 The above template should of course be modified to replace the less useful names of the `Analyse.#()` components. By default users will want to change these to something like `Analyse.some_statistic`, `Analyse.some_other_statistic`, ..., `Analyse.some_other_other_statistic`, and so on, where the number of `Analyse.#` function definitions will ultimately end up in the `runSimulation(..., Analyse=list())` input. Supplying better names to the named `list` component is also recommended as these will be used to name the associated results in the `Summarise()` step. 
 
-Finally, note that all the rules about objects and object naming from the typical single Analyse function still apply and are properly checked internally for suitable names and consistency. The independently defined Analyse functions are also *interchangable* and *removable*/*replaceable*, which makes the structure of the Generate-Analyse-Summarise setup more modular with respect to the analysis components. 
+Finally, note that all the rules about objects and object naming from the typical single Analyse function still apply and are properly checked internally for suitable names and consistency. The independently defined Analyse functions are also *interchangeable* and *removable*/*replaceable*, which makes the structure of the Generate-Analyse-Summarise setup more modular with respect to the analysis components. 
 
 
 ## An example
@@ -153,6 +153,8 @@ Summarise <- function(condition, results, fixed_objects) {
     ret
 }
 ```
+
+Note that the `stop()` calls above cause new data to be drawn for *both* analyses whenever one of them does not converge. This is harmless here because failures are rare, but can affect the comparison when they are not. See the vignette *"Handling non-convergence"* for alternatives.
 
 ```{r include=FALSE}
 # Note that all attached packages are automatically exported in SimDesign
@@ -664,103 +666,65 @@ then only one analysis function will be applied at a time in the simulation expe
 
 Users may find this a more natural setup than having to merge all analysis information into a single `Analyse()` definition. The downside, however, is that the analysis function will be applied to different generated datasets, which while theoretically unbiased could have ramifications should the analysis functions throw errors at different rates (even when explicitly supplying a `seed` vector input to `runSimulation()`).
 
-# Convergence, admissibility, and whether to re-draw
+# A small example to run
 
-Both analysis functions above `stop()` when their estimator fails, which is the
-idiomatic `SimDesign` way of saying "this dataset is unusable, give me another
-one". Two aspects of that decision deserve to be spelled out when more than one
-analysis function is in play.
+The simulation above requires additional packages and some patience. The following is a smaller version of the same ideas, and shows what `Summarise()` receives. Two confidence intervals for a mean are compared, where the bootstrap interval is only used for the smaller sample size.
 
-## Convergence and admissibility are different questions
+```{r}
+Design <- createDesign(N = c(20, 200))
 
-`lavInspect(lmod, 'converged')` reports only that the optimiser reached its
-stopping criterion. It says nothing about whether the solution it stopped at is
-a legal one. `lavaan::lavTech(lmod, 'post.check')` is the separate admissibility
-test: it checks for negative variance estimates, correlations outside
-$[-1, 1]$, and non-positive-definite implied matrices. The two are genuinely
-independent, and in the ordinal one-factor model used above the optimiser
-essentially always converges while still returning Heywood cases at smaller
-sample sizes. Checking only convergence therefore lets inadmissible solutions
-straight through into `Summarise()`, which is why `Analyse.DWLS()` above tests
-both. The same distinction applies elsewhere: `mirt`'s
-`extract.mirt(mod, 'converged')`, `lme4`'s singular-fit check, and so on.
-
-Note also that the transformation `DWLS_as <- DWLS_alpha / sqrt(1 - DWLS_alpha^2)`
-silently produces `NaN` for a Heywood loading. `SimDesign` would catch that on
-its own --- `NaN` results trigger a re-draw unless `control = list(allow_nan = TRUE)`
-is set --- but relying on that side effect means the re-draw happens for a
-reason the simulation never records. An explicit `stop()` with an informative
-message shows up in `SimErrors()` and is much easier to interpret later.
-
-## A `stop()` discards the whole replication, not just one analysis
-
-When any analysis function raises an error, `SimDesign` discards the generated
-dataset and re-runs the *entire* generate-analyse chain on a fresh one. Every
-other analysis function's result for that dataset is thrown away with it, even
-when those results were perfectly fine.
-
-With a single `Analyse()` this is unremarkable. With several, it changes what
-the reported summaries estimate. Each estimator is no longer summarised over
-the datasets that *it* can handle; it is summarised over the datasets that
-*every* estimator can handle simultaneously. Writing $S_k$ for the event that
-estimator $k$ succeeds, re-drawing reports
-$E[\hat\theta_k - \theta \mid S_1 \cap \dots \cap S_K]$ rather than
-$E[\hat\theta_k - \theta \mid S_k]$. The estimator with the better convergence
-behaviour is the one whose results are most affected, since it inherits the
-other estimators' failures. Whenever failures are informative about the data
---- and non-convergence usually is --- the two quantities differ.
-
-Re-drawing also erases the failure rates themselves. Each estimator's
-convergence and admissibility rate is often a headline result of an
-estimator-comparison study, and once the failures have been re-drawn away all
-that survives is a pooled `ERRORS` count that cannot be attributed to a
-particular analysis function.
-
-## Keeping the failures instead
-
-To keep a replication when only some of its estimators succeeded, return `NA`
-for the ones that failed instead of calling `stop()`, and tell `runSimulation()`
-that `NA`s are legitimate results:
-
-```{r eval=FALSE}
-Analyse.DWLS <- function(condition, dat, fixed_objects) {
-  nitems <- condition$nitems
-  lavmod <- paste0(
-    'F =~ ',
-    paste0('NA*', colnames(dat)[1L], ' + '),
-    paste0(colnames(dat)[-1L], collapse = ' + '),
-    '\nF ~~ 1*F'
-  )
-  lmod <- sem(lavmod, dat, ordered = colnames(dat))
-  ok <- lavInspect(lmod, 'converged') && lavTech(lmod, 'post.check')
-  if (!ok) {
-    return(c(as = rep(NA_real_, nitems), converged = 0))
-  }
-  cfs2 <- lavaan::coef(lmod)
-  DWLS_alpha <- cfs2[1L:nitems]
-  DWLS_as <- DWLS_alpha / sqrt(1 - DWLS_alpha^2)
-  c(as = unname(DWLS_as), converged = 1)
+Generate <- function(condition, fixed_objects) {
+    dat <- rchisq(condition$N, df = 3)
+    dat
 }
 
-res <- runSimulation(
-  Design,
-  replications = 1000,
-  generate = Generate,
-  analyse = list(FIML = Analyse.FIML, DWLS = Analyse.DWLS),
-  summarise = Summarise,
-  fixed_objects = pars,
-  control = list(allow_na = TRUE)
-)
+Analyse.t <- function(condition, dat, fixed_objects) {
+    CI <- t.test(dat)$conf.int
+    ret <- c(lower = CI[1], upper = CI[2])
+    ret
+}
+
+Analyse.boot <- function(condition, dat, fixed_objects) {
+    AnalyseIf(N == 20, condition)
+    means <- replicate(200, mean(sample(dat, replace=TRUE)))
+    CI <- unname(quantile(means, c(.025, .975)))
+    ret <- c(lower = CI[1], upper = CI[2])
+    ret
+}
 ```
 
-`Summarise()` then sees the `NA`s and can decide what to do with them, and the
-`converged` element gives the convergence rate as a first-class result of the
-simulation rather than a side effect of the error log. Which policy is
-appropriate is a substantive choice, not a technical one: re-drawing answers
-"how do these estimators compare on data all of them can fit", while keeping
-the failures answers "how does each estimator perform on the data it can fit,
-and how often can it fit any". The important thing is that these are different
-questions, and at sample sizes where failures are common they have different
-answers.
+Omitting `Summarise()` returns the results of the replications, which is a convenient way to find out how the columns are named before writing this function.
 
+```{r}
+runSimulation(Design[1, ], replications = 3, generate=Generate, 
+              analyse=list(t=Analyse.t, boot=Analyse.boot), verbose=FALSE)
+```
 
+The names consist of the name in the `analyse` list, followed by the name of the element that was returned. With this information all columns of a given method can be selected. Note that the columns starting with `boot` do not exist in the condition where the function was skipped.
+
+```{r}
+Summarise <- function(condition, results, fixed_objects) {
+    ret <- c(coverage.t = ECR(results[, c('t.lower', 't.upper')], parameter = 3))
+    if(condition$N == 20)
+        ret <- c(ret, coverage.boot = ECR(results[, c('boot.lower', 'boot.upper')], 
+                                          parameter = 3))
+    ret
+}
+
+runSimulation(Design, replications = 500, seed = 1:2, generate=Generate, 
+              analyse=list(t=Analyse.t, boot=Analyse.boot), 
+              summarise=Summarise, verbose=FALSE)
+```
+
+# Errors and debugging
+
+The analysis functions all receive the same data, and an error in any one of them causes new data to be generated for all. By default the remaining functions are still evaluated after an error, so that the errors of each function are recorded. If one of the functions is much slower than the others this can waste a lot of time. In this case list the fast functions first and use
+
+```{r eval=FALSE}
+runSimulation(..., analyse = list(fast=Analyse.fast, slow=Analyse.slow), 
+              control = list(try_all_analyse = FALSE))
+```
+
+which draws new data as soon as the first function fails.
+
+To debug one of the functions pass its name in the list to the `debug` argument, such as `debug = 'boot'` for the example above. As usual, `debug = 'boot-1'` only does so for the first row in `Design`.

@@ -172,8 +172,13 @@ myundebug <- function(fun) if(isdebugged(fun)) undebug(fun)
 #'
 #' @param keep logical; return a character vector of the messages/concatenate
 #'   and print strings as an attribute to the resulting object from \code{expr(...)}?
+#'   If the expression returns \code{NULL} then an empty list with this attribute is returned
+#'   instead, as \code{NULL} cannot have attributes
 #'
 #' @param attr.name attribute name to use when \code{keep = TRUE}
+#'
+#' @return the result of the evaluated expression. If \code{keep = TRUE} this includes an attribute
+#'   with the suppressed output
 #'
 #' @seealso \code{\link{manageWarnings}}
 #'
@@ -222,15 +227,24 @@ myundebug <- function(fun) if(isdebugged(fun)) undebug(fun)
 #'    manageWarnings(suppress='It may even throw warnings!')
 #'
 quiet <- function(..., cat=TRUE, keep=FALSE, attr.name='quiet.messages'){
+    out <- capture_quietly(..., cat=cat)
+    ret <- out$ret
+    if(keep){
+        if(is.null(ret)) ret <- list() # NULL cannot have attributes
+        attr(ret, attr.name) <- out$messages
+    }
+    ret
+}
+
+# evaluates the expression, and returns the result and its suppressed output
+capture_quietly <- function(..., cat=TRUE){
     fun <- function(x) eval(x)
     capts <- NULL
     mess <- if(cat)
         testthat::capture_messages(
             testthat::capture_output_lines(ret <- fun(...)) -> capts)
     else testthat::capture_messages(ret <- fun(...))
-    if(keep)
-        attr(ret, attr.name) <- c(message.=mess, cat.=capts)
-    ret
+    list(ret=ret, messages=c(message.=mess, cat.=capts))
 }
 
 #' Auto-named Concatenation of Vector or List
@@ -247,6 +261,8 @@ quiet <- function(..., cat=TRUE, keep=FALSE, attr.name='quiet.messages'){
 #'
 #' @param error.on.duplicate logical; if the same object name appears in the returning object
 #'   should an error be thrown? Default is \code{TRUE}
+#'
+#' @return a named vector or list, as in \code{\link{c}}
 #'
 #' @export
 #'
@@ -503,7 +519,7 @@ combined_Analyses <- function(condition, dat, fixed_objects){
     for(i in nms){
         tried <- try(ANALYSE_FUNCTIONS[[i]](condition=condition, dat=dat,
                                             fixed_objects=fixed_objects), silent=TRUE)
-        if(is(tried, 'try-error')){
+        if(inherits(tried, 'try-error')){
             if(inherits(attr(tried, 'condition'), 'SimDesign_AnalyseIf'))
                 tried <- NULL
             else if(!TRY_ALL_ANALYSE) return(tried)
@@ -511,7 +527,7 @@ combined_Analyses <- function(condition, dat, fixed_objects){
         ret[[i]] <- tried
     }
     if(TRY_ALL_ANALYSE){
-        try_error <- sapply(ret, function(x) is(x, 'try-error'))
+        try_error <- sapply(ret, function(x) inherits(x, 'try-error'))
         if(any(try_error)){
             msg <- paste0(names(ANALYSE_FUNCTIONS)[try_error], ".ERROR:   ", as.character(ret[try_error]))
             if(length(msg) > 1L)
@@ -539,7 +555,7 @@ combined_Generate <- function(condition, fixed_objects){
     for(i in nms){
         tried <- try(GENERATE_FUNCTIONS[[i]](condition=condition,
                                             fixed_objects=fixed_objects), silent=TRUE)
-        if(is(tried, 'try-error')){
+        if(inherits(tried, 'try-error')){
             if(inherits(attr(tried, 'condition'), 'SimDesign_GenerateIf')) next
             stop(conditionMessage(attr(tried, 'condition')), call.=FALSE)
         }
@@ -721,6 +737,9 @@ clip_names <- function(vec, maxchar = 150L){
 #' @param unname logical; apply \code{\link{unname}} to the results to remove any variable
 #'   names?
 #'
+#' @return a vector with one element per column in \code{x}, containing the variances
+#'   (\code{colVars()}) or standard deviations (\code{colSDs()})
+#'
 #' @seealso \code{\link{colMeans}}
 #'
 #' @export
@@ -802,7 +821,9 @@ checkForRemoteErrors.imp <- utils::getFromNamespace('checkForRemoteErrors',
                                                     'parallel')
 
 valid_results <- function(x)
-    is(x, 'numeric') || is(x, 'data.frame') || is(x, 'list') || is(x, 'logical') || is(x, 'try-error')
+    # plain vectors first, as is() is slow
+    (!is.object(x) && is.null(dim(x)) && (is.numeric(x) || is.logical(x) || is.list(x))) ||
+    is(x, 'numeric') || is(x, 'data.frame') || is(x, 'list') || is(x, 'logical') || inherits(x, 'try-error')
 
 #' Generate random seeds
 #'
@@ -838,6 +859,10 @@ valid_results <- function(x)
 #'   but for simulations with 100 * 2 = 200 replications this is more
 #'   likely to be sub-optimal).
 #'   Length must be equal to the number of rows in \code{design}
+#'
+#' @return if \code{iseed} is not supplied, an integer vector with one seed per row in \code{design}.
+#'   Otherwise, a list of L'Ecuyer-CMRG \code{.Random.seed} states with one element per row, or a list
+#'   of length one if \code{arrayID} is supplied
 #'
 #' @export
 #'
@@ -966,6 +991,9 @@ genSeeds <- function(design = 1L, iseed = NULL, arrayID = NULL, old.seeds = NULL
 #'
 #' @param sround function used to round last seconds computation
 #'
+#' @return a single numeric value in the unit given by \code{output}, or a character string if
+#'   \code{output = 'SBATCH'}
+#'
 #' @export
 #'
 #' @examples
@@ -1086,11 +1114,11 @@ valid_control.list <- function()
       "allow_na", "allow_nan", "type", "print_RAM", "max_time", "max_RAM",
       "tol", "summarise.reg_data", "rel.tol", "k.success", "interpolate.R", "bolster",
       "include_reps", 'global_fun_level', 'useAnalyseHandler', 'max_time.start', 'logging',
-      'use_mirai')
+      'use_mirai', 'replication_streams', 'load_balance')
 
 valid_save_details.list <- function()
     c("safe", "compname", "out_rootdir", "save_results_dirname", "save_results_filename",
-      "save_seeds_dirname", 'arrayID', "tmpfilename")
+      "save_seeds_dirname", 'arrayID', "tmpfilename", 'checkpoint')
 
 on_HPC.cluster <- function() {
     env_vars <- names(Sys.getenv())

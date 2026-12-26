@@ -12,6 +12,8 @@
 #' @param replace should sampling be with replacement?
 #' @param prob a vector of probability weights for obtaining the elements of the vector being sampled
 #'
+#' @return an integer vector of length \code{n}
+#'
 #' @author Phil Chalmers \email{rphilip.chalmers@@gmail.com}
 #' @references
 #'
@@ -67,6 +69,8 @@ rint <- function(n, min, max, replace = TRUE, prob = NULL){
 #' @param mean a vector of k elements for the mean of the variables
 #' @param sigma desired k x k covariance matrix between bivariate non-normal variables
 #'
+#' @return a numeric matrix with \code{n} rows and one column per variable
+#'
 #' @author Phil Chalmers \email{rphilip.chalmers@@gmail.com}
 #' @references
 #'
@@ -106,13 +110,12 @@ rmgh <- function(n, g, h, mean = rep(0, length(g)), sigma = diag(length(mean))) 
     if(length(sigma) == 1L) sigma <- as.matrix(sigma)
     stopifnot(length(g) == length(h) && length(g) == length(mean))
     stopifnot(is.matrix(sigma))
-    if (!isSymmetric(sigma, tol = sqrt(.Machine$double.eps),
-                     check.attributes = FALSE)) {
+    if (!is_symmetric(sigma)) {
         stop("sigma must be a symmetric matrix")
     }
     qgh <- function(q, g, h, mean, csigma) {
         gh <- sapply(1L:length(g), function(ind, q, g, h){
-            ret <- if(g[ind] == 0) q[,ind]
+            ret <- if(g[ind] == 0) q[,ind] * exp(h[ind] * q[,ind]^2 / 2)
             else (exp(g[ind] * q[,ind]) - 1) / g[ind] *
                 exp((h[ind] * q[,ind]^2 / 2))
             ret
@@ -135,6 +138,8 @@ rmgh <- function(n, g, h, mean = rep(0, length(g)), sigma = diag(length(mean))) 
 #' @param sigma desired k x k covariance matrix between bivariate non-normal variables
 #' @param skew a vector of k elements for the skewness of the variables
 #' @param kurt a vector of k elements for the kurtosis of the variables
+#'
+#' @return a numeric matrix with \code{n} rows and one column per variable
 #'
 #' @references
 #'
@@ -181,8 +186,7 @@ rValeMaurelli <- function(n, mean = rep(0, nrow(sigma)), sigma = diag(length(mea
     stopifnot(!missing(n))
     if(length(sigma) == 1L) sigma <- as.matrix(sigma)
     stopifnot(is.matrix(sigma))
-    if (!isSymmetric(sigma, tol = sqrt(.Machine$double.eps),
-                     check.attributes = FALSE)) {
+    if (!is_symmetric(sigma)) {
         stop("sigma must be a symmetric matrix")
     }
     if (length(mean) != nrow(sigma))
@@ -287,6 +291,10 @@ rValeMaurelli <- function(n, mean = rep(0, nrow(sigma)), sigma = diag(length(mea
 #'   data sets drawn and will avoid repetitive computations. Must be the object returned after passing
 #'   \code{return_coefs = TRUE}
 #' @param control a list of control parameters when locating the polynomial coefficients
+#'
+#' @return a numeric matrix with \code{n} rows and one column per variable. If
+#'   \code{return_coefs = TRUE} a \code{data.frame} is returned instead, containing the coefficients for
+#'   each variable
 #'
 #' @references
 #'
@@ -855,15 +863,19 @@ rHeadrick <- function(n, mean = rep(0, nrow(sigma)), sigma = diag(length(mean)),
 rmvnorm <- function (n, mean = rep(0, nrow(sigma)), sigma = diag(length(mean)))
 {
     # code borrowed and modified from mvtnorm package, October 21, 2017
-    if (!isSymmetric(sigma, tol = sqrt(.Machine$double.eps),
-                     check.attributes = FALSE))
+    if (!is_symmetric(sigma))
         stop("sigma must be a symmetric matrix")
     if (length(mean) != nrow(sigma))
         stop("mean and sigma have non-conforming size")
-    ev <- eigen(sigma, symmetric = TRUE)
-    if (!all(ev$values >= -sqrt(.Machine$double.eps) * abs(ev$values[1])))
-        warning("sigma is numerically not positive semi-definite")
-    R <- t(ev$vectors %*% (t(ev$vectors) * sqrt(pmax(ev$values, 0))))
+    R <- gen_cache_get('rmvnorm', sigma)
+    if(is.null(R)){
+        ev <- eigen(sigma, symmetric = TRUE)
+        valid <- all(ev$values >= -sqrt(.Machine$double.eps) * abs(ev$values[1]))
+        if (!valid)
+            warning("sigma is numerically not positive semi-definite")
+        R <- t(ev$vectors %*% (t(ev$vectors) * sqrt(pmax(ev$values, 0))))
+        if(valid) gen_cache_set('rmvnorm', sigma, R, max_size = 5L)
+    }
     retval <- matrix(rnorm(n * ncol(sigma)), nrow = n) %*% R
     retval <- sweep(retval, 2, mean, "+")
     colnames(retval) <- names(mean)
@@ -985,3 +997,9 @@ rinvWishart <- function(n = 1, df, sigma){
     if(n == 1L) ret <- ret[[1L]]
     ret
 }
+
+# isSymmetric() takes about 0.2 ms, so look for exact symmetry first
+is_symmetric <- function(sigma)
+    (is.matrix(sigma) && is.numeric(sigma) && nrow(sigma) == ncol(sigma) &&
+         isTRUE(all(sigma == t(sigma)))) ||
+    isSymmetric(sigma, tol = sqrt(.Machine$double.eps), check.attributes = FALSE)

@@ -1,5 +1,63 @@
 # NEWS file for SimDesign
 
+## Changes in SimDesign 2.30
+
+- `runSimulation()` can save its progress within a design row, for simulations
+  with long-running conditions. For example, with
+  `save_details = list(checkpoint = 500)` the results are saved after every 500
+  replications, and an interrupted simulation continues from there when it is
+  run again. The results are identical to those of an uninterrupted
+  simulation. Also works for array jobs via `runArraySimulation()`, where the
+  temporary files are named after the array ID (suggested in #81)
+
+- The same `seed` now gives the same results in `runSimulation()` and
+  `runArraySimulation()` regardless of how the replications are run: serially,
+  on any number of cores, with `parallel = 'future'`, or as array jobs.
+  Previously the results also depended on the number of cores and type of
+  cluster. Each replication now has its own random number stream, which means
+  that existing seeds give different results than in earlier versions. Use
+  `control = list(replication_streams = FALSE)` for the previous behaviour
+  (suggested in #101)
+
+- Replications evaluated on a cluster are now load balanced: they are sent to the
+  cores in small chunks, and a core that finishes early receives more of them.
+  This is faster when replications differ in how long they take, also when the
+  progress bar is shown, and leaves the results unchanged. Use
+  `control = list(load_balance = FALSE)` to turn this off, or `TRUE` to also
+  balance `parallel = 'future'` (suggested in #101)
+
+- `max_time` now also stops the replications that run on a cluster. The time
+  limit was previously extended by however long the R session had been open
+  before the workers were started, so in practice it was often never reached
+  (reported in #101)
+
+- `SimCollect()` now pools the replications by design row when the files contain
+  more than one row each (e.g., several `runSimulation()` files of the same
+  design) 
+  
+- `SimCollect()` now stops when the files contain results from different designs,
+  which were previously combined according to their row numbers. Use
+  `force = TRUE` to include another simulation intentionally, in which case
+  new conditions are added as further rows
+
+- A resumed simulation for which no `seed` was given now uses the seeds of the
+  original run for the remaining design rows, so that the stored seeds
+  match the results
+
+- `SimCollect()` no longer fails when files were saved with different sets of
+  loaded packages, and only reports packages whose versions differ
+  
+- `reSummarise()` now gives correct summaries for objects from `runSimulation()`
+  whose design rows have different numbers of replications (e.g.,
+  `replications = c(500, 1000)`). Previously the stored results were divided over the
+  design rows using the number of replications in the first row. Fatally
+  terminated rows are now returned with `NA`s
+  
+- With `control = list(include_replication_index = TRUE)` the `REPLICATION`
+  column in the stored results now contains the index of each replication
+  rather than 0, and `reSummarise()` no longer passes this column to the
+  `summarise` function
+
 ## Changes in SimDesign 2.29
 
 - `runSimulation()` can resume from the temporary file when the first design
@@ -157,7 +215,7 @@
 ## Changes in SimDesign 2.21
 
 - `createDesign()` gains a `fully.crossed = TRUE` argument. When disabled (`FALSE`) will create a 
-  column-binded object instead of a fully crossed experimental design
+  column-bound object instead of a fully crossed experimental design
 
 - `verbose` flags now check for interactivity instead of simple logical. Provides less verbose
   output when compiled in, for instance, markdown files
@@ -167,7 +225,7 @@
 
 - `Attach(..., Rstudio_flags = TRUE)` now copies the output to the 
   clipboard for easier insertion into existing code. Only performed 
-  in interative sessions
+  in interactive sessions
 
 - Added `not_parallel` argument to `runSimulation()` to avoid using 
   parallel processing for specific row conditions. Also works within 

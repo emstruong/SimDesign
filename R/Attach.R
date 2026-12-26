@@ -41,6 +41,9 @@
 #'   clipboard using \code{clipr}? Makes it easier to paste into existing code. Only
 #'   clipped in interactive mode
 #'
+#' @return invisibly returns \code{NULL}. Called to create the objects in the environment from
+#'   which the function was called or, when \code{RStudio_flags = TRUE}, to print the RStudio flags
+#'
 #' @seealso \code{\link{runSimulation}}, \code{\link{Generate}}
 #' @references
 #'
@@ -117,7 +120,7 @@ Attach <- function(..., omit = NULL, check = TRUE, attach_listone = TRUE,
     dots <- list(...)
     if(!is.null(omit))
         for(i in length(dots):1L)
-            if(omit %in% names(dots[[i]]))
+            if(any(omit %in% names(dots[[i]])))
                 dots[[i]][names(dots[[i]]) %in% omit] <- NULL
     if(RStudio_flags){
         collect_names <- c()

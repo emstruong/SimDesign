@@ -27,7 +27,9 @@
 #'   execution times (recorded in seconds)}
 #'
 #'   \item{\code{'error_seeds'} and \code{'warning_seeds'}}{
-#'   to extract the associated \code{.Random.seed} values associated with the ERROR/WARNING messages}
+#'   to extract the associated \code{.Random.seed} values associated with the ERROR/WARNING messages.
+#'   When the seeds differ in length (e.g., as some rows in \code{design} were not evaluated in
+#'   parallel) the shorter ones are padded with \code{NA}s, which \code{load_seed} ignores}
 #'
 #'   \item{\code{'prepare_seeds'}}{ to extract the \code{.Random.seed} states captured before
 #'   \code{prepare()} was called for each condition}
@@ -59,6 +61,9 @@
 #'   effectively the same, and likely should be reported in the same columns of the extracted output
 #'
 #' @param append logical; append the design conditions when extracting error/warning messages?
+#'
+#' @return the requested information, where the type of object depends on \code{what} (e.g., a
+#'   \code{tibble} for \code{'design'}). \code{NULL} is returned if the information was not stored
 #'
 #' @export
 #'

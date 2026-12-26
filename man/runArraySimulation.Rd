@@ -20,7 +20,7 @@ runArraySimulation(
   save_details = list(),
   control = list(),
   verbose,
-  progress = TRUE
+  progress = FALSE
 )
 }
 \arguments{
@@ -78,7 +78,17 @@ will only be useful when \code{ncores > 2} as defined in the shell instruction
 file}
 
 \item{save_details}{optional list of extra file saving details.
-See \code{\link{runSimulation}}}
+  See \code{\link{runSimulation}}.
+
+  Specifically, \code{save_details = list(checkpoint = 500)} saves the progress of each job after
+  every 500 replications, so that a job that was terminated by the scheduler continues from there when
+  it is submitted again with the same \code{arrayID}, and returns the same results as a job that
+  was not terminated. The temporary files are stored in the working directory (or \code{out_rootdir})
+  and are named after \code{filename}, the array ID, and the row in \code{design}, so jobs may run at
+  the same time and may continue on another node. They are removed when the job is complete.
+  Only submit jobs again whose final file is missing (see
+  \code{\link{SimCheck}}), and note that a job which stopped because it reached
+  \code{max_time} is complete, and so will not continue}
 
 \item{control}{control list passed to \code{\link{runSimulation}}.
   In addition to the original \code{control} elements two
@@ -112,6 +122,11 @@ can be tracked in locally stored files (e.g., in SLURM, the \code{.out} files)}
 
 \item{progress}{logical; display progress bar? Unlike the same argument in
 \code{\link{runSimulation}} this is set to \code{FALSE} by default}
+}
+\value{
+invisibly returns the object from \code{\link{runSimulation}}, or \code{NULL} if several
+  design rows were evaluated within the array job. In both cases the results are saved to the
+  hard-drive, to be collected later with \code{\link{SimCollect}}
 }
 \description{
 This function has the same purpose as \code{\link{runSimulation}}, however

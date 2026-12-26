@@ -50,7 +50,17 @@
 #'   according the SLURM scheduler
 #'
 #' @param save_details optional list of extra file saving details.
-#'   See \code{\link{runSimulation}}
+#'   See \code{\link{runSimulation}}.
+#'
+#'   Specifically, \code{save_details = list(checkpoint = 500)} saves the progress of each job after
+#'   every 500 replications, so that a job that was terminated by the scheduler continues from there when
+#'   it is submitted again with the same \code{arrayID}, and returns the same results as a job that
+#'   was not terminated. The temporary files are stored in the working directory (or \code{out_rootdir})
+#'   and are named after \code{filename}, the array ID, and the row in \code{design}, so jobs may run at
+#'   the same time and may continue on another node. They are removed when the job is complete.
+#'   Only submit jobs again whose final file is missing (see
+#'   \code{\link{SimCheck}}), and note that a job which stopped because it reached
+#'   \code{max_time} is complete, and so will not continue
 #'
 #' @param filename file name to save simulation files to (does not need to
 #'   specify extension). However, the array ID will be appended to each
@@ -124,6 +134,10 @@
 #'
 #' @param progress logical; display progress bar? Unlike the same argument in
 #'   \code{\link{runSimulation}} this is set to \code{FALSE} by default
+#'
+#' @return invisibly returns the object from \code{\link{runSimulation}}, or \code{NULL} if several
+#'   design rows were evaluated within the array job. In both cases the results are saved to the
+#'   hard-drive, to be collected later with \code{\link{SimCollect}}
 #'
 #' @export
 #'
@@ -316,7 +330,7 @@ runArraySimulation <- function(design, ..., replications,
                                parallel = FALSE, cl = NULL,
                                ncores = parallelly::availableCores(omit = 1L),
                                save_details = list(), control = list(),
-                               verbose, progress = TRUE){
+                               verbose, progress = FALSE){
     dots <- list(...)
     if(missing(verbose))
         verbose <- interactive() || on_HPC.cluster()
@@ -324,7 +338,7 @@ runArraySimulation <- function(design, ..., replications,
     if(!is.null(dots$save_results) && isTRUE(dots$save_results))
         stop('save_results not supported for array jobs. Please use store_results only')
     if(!is.null(control$save_seeds) && isTRUE(control$save_seeds))
-        stop(c('save_seeds not supported for array jobs. If this is truely',
+        stop(c('save_seeds not supported for array jobs. If this is truly',
                ' necessary use store_Random.seeds instead'))
     control$global_fun_level <- 3
     rngkind <- RNGkind()
@@ -344,6 +358,14 @@ runArraySimulation <- function(design, ..., replications,
         replications <- rep(replications, nrow(design))
     rowpick <- array2row(arrayID)
     filename_suffix <- paste0("-", rowpick)
+    checkpointing <- !is.null(save_details$checkpoint)
+    if(checkpointing && is.null(save_details$tmpfilename))
+        save_details$tmpfilename <- array_tmpfilename(filename, dirname=dirname)
+    # jobs that run at the same time must not share their temporary files
+    tmpfilenames <- paste0(save_details$tmpfilename, '-array', arrayID, '-row', rowpick)
+    interrupted <- checkpointing &
+        file.exists(file.path(if(is.null(save_details$out_rootdir)) '.'
+                              else save_details$out_rootdir, tmpfilenames))
     stopifnot(!missing(replications))
     stopifnot(rowpick %in% 1L:nrow(design))
     stopifnot(nrow(design) == length(replications))
@@ -364,6 +386,15 @@ runArraySimulation <- function(design, ..., replications,
         row <- rowpick[i]
         seed <- genSeeds(design, iseed=iseed, arrayID=row)
         dsub <- design[row, , drop=FALSE]
+        if(checkpointing){
+            # an interrupted job with several rows had completed those before the current one
+            if(any(interrupted) && !interrupted[i] && file.exists(paste0(filename[i], '.rds'))){
+                if(verbose)
+                    cat(sprintf('\nDesign row %i was completed earlier: %s.rds\n', row, filename[i]))
+                next
+            }
+            save_details$tmpfilename <- tmpfilenames[i]
+        }
         attr(dsub, 'Design.ID') <- attr(design, 'Design.ID')[row]
         if(verbose){
             t0 <- Sys.time()
@@ -383,7 +414,7 @@ runArraySimulation <- function(design, ..., replications,
         ret <- runSimulation(design=dsub, replications=replications[row], seed=seed,
                              verbose=verbose, progress=progress, save_details=save_details,
                              parallel=parallel, ncores=ncores, cl=cl,
-                             control=control, save=FALSE, resume=FALSE, ...)
+                             control=control, save=checkpointing, resume=checkpointing, ...)
         if(verbose){
             t1 <- Sys.time()
             cat(sprintf('\n\nSimulation end date: %s\n', format(t1, "%a %b %d %X %Y")))
@@ -416,4 +447,12 @@ runArraySimulation <- function(design, ..., replications,
     }
     if(length(rowpick) > 1L) ret <- NULL
     invisible(ret)
+}
+
+# Name of the temporary files for the checkpoints. Contains dirname, as simulations in different
+# directories can have the same filename, but not the computer, as jobs may move between nodes
+array_tmpfilename <- function(filename, dirname = NULL)
+{
+    name <- paste(c(dirname, filename), collapse='_')
+    paste0('SIMDESIGN-TEMPFILE_', gsub('[^[:alnum:]_.]+', '_', name))
 }

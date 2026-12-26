@@ -3,7 +3,7 @@
 #' Provides a stochastic root-finding approach to solve
 #' specific quantities in simulation experiments (e.g., solving for a specific
 #' sample size to meet a target power rate) using the
-#' Probablistic Bisection Algorithm with Bolstering and Interpolations
+#' Probabilistic Bisection Algorithm with Bolstering and Interpolations
 #' (ProBABLI; Chalmers, 2024). The structure follows the
 #' three functional steps outlined in \code{\link{runSimulation}}, however portions of
 #' the \code{design} input are taken as variables to be estimated rather than
@@ -523,6 +523,9 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
             replications <- rep(replications, maxiter)
         stopifnot(length(replications) == maxiter)
     }
+    # compiled once here, rather than in every runSimulation() call
+    if(is.function(analyse)) analyse <- compiler::cmpfun(analyse)
+    if(!missing(generate) && is.function(generate)) generate <- compiler::cmpfun(generate)
     ANALYSE_FUNCTIONS <- GENERATE_FUNCTIONS <- NULL
     .SIMDENV$ANALYSE_FUNCTIONS <- ANALYSE_FUNCTIONS <- analyse
     if(is.character(parallel)){
@@ -787,6 +790,7 @@ plot.SimSolve <- function(x, y, ...)
     dots <- list(...)
     if(!is.null(dots$type) && dots$type %in% c('density', 'iterations')){
         so <- summary(x, ...)
+        if(length(attr(x, 'roots')) == 1L) so <- list(so) # returned without a list
         tab <- so[[y]]$tab
         if(is.null(tab)) {
             tab <- attr(roots, 'stored_tab')

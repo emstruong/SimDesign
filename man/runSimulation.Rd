@@ -379,15 +379,19 @@ object export issues}
 \item{CI}{bootstrap confidence interval level (default is 95\%)}
 
 \item{seed}{a vector or list of integers to be used for reproducibility.
-The length of the vector must be equal the number of rows in \code{design}.
-If the input is a vector then \code{\link{set.seed}} or
-\code{\link[parallel]{clusterSetRNGStream}} for each condition will be called, respectively.
-If a list is provided then these
-numbers must have been generated from \code{\link{genSeeds}}. The list approach
-ensures random number generation independence across conditions and replications,
-while the vector input ensures independence within the replications per conditions
-but not necessarily across conditions. Default randomly generates seeds within the
-range 1 to 2147483647 for each condition via \code{\link{genSeeds}}}
+  The length of the vector must be equal the number of rows in \code{design}.
+  Each replication uses its own random number stream derived from these seeds, and
+  therefore the same \code{seed} gives the same results regardless of how the replications are
+  distributed (e.g., on a single core or on any number of cores; see
+  \code{replication_streams} in the \code{control} list, which can also be used to
+  reproduce results from versions up to 2.29).
+
+  If a list is provided then these
+  numbers must have been generated from \code{\link{genSeeds}}. The list approach
+  ensures random number generation independence across conditions and replications,
+  while the vector input ensures independence within the replications per conditions
+  but not necessarily across conditions. Default randomly generates seeds within the
+  range 1 to 2147483647 for each condition via \code{\link{genSeeds}}}
 
 \item{boot_method}{method for performing non-parametric bootstrap confidence intervals
 for the respective meta-statistics computed by the \code{Summarise} function.
@@ -466,6 +470,20 @@ in the simulation}
         provisional information to using the \code{qs2} format.
         If not specified the following will be used:
         \code{paste0('SIMDESIGN-TEMPFILE_', compname)}}
+
+    \item{\code{checkpoint}}{number of replications after which to save the progress
+      \emph{within} a \code{design} row (e.g., \code{save_details = list(checkpoint = 500)}).
+      If the simulation is interrupted then running the same code again continues after the last
+      replication that was saved, and returns the same results as a
+      simulation that was not interrupted, also when the number of cores has changed.
+      By default progress is only saved after each complete row.
+
+      The cores wait for each other before every save, so for efficiency
+      choose a number that is many times the number of cores, and that takes minutes rather than seconds
+      to evaluate. Requires \code{save = TRUE} and a \code{summarise} function. When jobs may
+      be resumed on another computer (e.g., another node of an HPC cluster) set \code{compname} as well,
+      as the temporary files are otherwise named after the computer. Also
+      supported by \code{\link{runArraySimulation}}, which names these files after the array ID}
 
   }}
 
@@ -556,6 +574,36 @@ in the simulation}
       Set this to \code{TRUE} when replicating warning messages is important, however be aware
       that too many warnings messages raised during the simulation implementation could cause
       RAM related issues.}
+
+     \item{\code{load_balance}}{logical; send the replications to the cores in small chunks, where
+      a core receives its next chunk whenever it has finished one? This keeps all cores
+      busy when some replications take longer than others, and
+      does not affect the results, as each replication has its own random number stream (see
+      \code{replication_streams}, without which the replications are not balanced).
+
+      Default is \code{TRUE} when using a cluster and \code{FALSE} when
+      \code{parallel = 'future'}, because some \code{future} plans have a high
+      cost per chunk (e.g., submitting a job to a scheduler). Has no effect when \code{cl} was
+      created by \code{mirai::make_cluster()}, which hands out its work in
+      turn; use \code{parallel = TRUE} without \code{cl} instead}
+
+     \item{\code{replication_streams}}{logical (default is \code{TRUE}); give every
+      replication its own L'Ecuyer-CMRG random number stream, derived from the \code{seed} of
+      the respective \code{design} row? When \code{TRUE} the same \code{seed} gives the same results whether the replications are
+      evaluated on a single core, on any number of cores (including with
+      \code{load_balance}), with \code{parallel = 'future'},
+      or by \code{\link{runArraySimulation}} with
+      \code{seed = genSeeds(design, iseed = iseed)}. The random numbers used in the
+      \code{prepare} and \code{summarise} functions, and in the bootstrap, are covered as well.
+
+      When \code{FALSE} the streams belong to the cores instead, so the same \code{seed} gives
+      different results when, for example, the number of cores changes. This was the behaviour
+      up to version 2.29, and is only required to reproduce
+      results from these versions (with the same number of cores).
+
+      Note that when \code{TRUE} results may still depend on where they were computed if the
+      functions supplied use other sources of randomness (e.g., external software), or if
+      computers differ in their numerical libraries}
 
      \item{\code{include_replication_index} or
        \code{include_reps}}{logical (default is \code{FALSE});

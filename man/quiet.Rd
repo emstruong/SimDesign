@@ -13,9 +13,15 @@ quiet(..., cat = TRUE, keep = FALSE, attr.name = "quiet.messages")
 \code{FALSE} only \code{\link{message}} will be suppressed}
 
 \item{keep}{logical; return a character vector of the messages/concatenate
-and print strings as an attribute to the resulting object from \code{expr(...)}?}
+and print strings as an attribute to the resulting object from \code{expr(...)}?
+If the expression returns \code{NULL} then an empty list with this attribute is returned
+instead, as \code{NULL} cannot have attributes}
 
 \item{attr.name}{attribute name to use when \code{keep = TRUE}}
+}
+\value{
+the result of the evaluated expression. If \code{keep = TRUE} this includes an attribute
+  with the suppressed output
 }
 \description{
 This function is used to suppress information printed from external functions
