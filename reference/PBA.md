@@ -136,6 +136,14 @@ plot(x, type = "posterior", main = "Probabilistic Bisection Posterior", ...)
 
   plot title
 
+## Value
+
+an object of class `'PBA'`, which is a list containing the estimated
+`root`, the number of iterations (`iter`), whether the search terminated
+before `maxiter` (`terminated_early`), and the history of the estimates.
+If `check.interval.only = TRUE` a single logical value is returned
+instead
+
 ## References
 
 Horstein, M. (1963). Sequential transmission using noiseless feedback.
@@ -193,10 +201,10 @@ retpba
 #> [1] TRUE
 #> 
 #> $time
-#> [1] 0.10s
+#> [1] 0.21s
 #> 
 #> $iterations
-#> [1] 172
+#> [1] 164
 #> 
 retpba$root
 #> [1] 0.4053405
@@ -209,8 +217,8 @@ plot(retpba, type = 'history')
 #  fhat(x) - b + e = 0, where E(e) = 0
 f.root_noisy <- function(x) 1 / (1 + exp(-x)) - .6 + rnorm(1, sd=.02)
 sapply(rep(.3, 10), f.root_noisy)
-#>  [1] -0.039123616 -0.001791425 -0.023427438 -0.028433850 -0.066480674
-#>  [6] -0.006044210 -0.018417790 -0.017867592 -0.033764287 -0.023880012
+#>  [1] -0.053108428 -0.004108141 -0.014881045 -0.033549910 -0.012624297
+#>  [6] -0.029944514 -0.014505874 -0.011247592 -0.018000089 -0.029344531
 
 # uniroot "converges" unreliably
 set.seed(123)
@@ -231,7 +239,7 @@ retpba.noise
 #> [1] TRUE
 #> 
 #> $time
-#> [1] 0.07s
+#> [1] 0.06s
 #> 
 #> $iterations
 #> [1] 138

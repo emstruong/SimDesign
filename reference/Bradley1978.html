@@ -11,7 +11,7 @@ See EDR and ECR to obtain such estimates."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,7 +26,9 @@ See EDR and ECR to obtain such estimates."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -88,7 +90,7 @@ See <code><a href="EDR.html">EDR</a></code> and <code><a href="ECR.html">ECR</a>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
-<dd><p>Type I error rate to evaluated (default is .05)</p></dd>
+<dd><p>Type I error rate to evaluate (default is .05)</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
@@ -118,6 +120,12 @@ labels according to the desired robustness interval</p></dd>
 names?</p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>if <code>rate</code> is missing, a named vector with the lower and upper bounds of the
+  interval. Otherwise, a vector with one element per <code>rate</code>, containing the matching
+  <code>out.labels</code> or, when <code>out.logical = TRUE</code>, logical values</p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Bradley, J. V. (1978). Robustness? <em>British Journal of Mathematical and

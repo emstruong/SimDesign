@@ -37,6 +37,10 @@ rint(n, min, max, replace = TRUE, prob = NULL)
   a vector of probability weights for obtaining the elements of the
   vector being sampled
 
+## Value
+
+an integer vector of length `n`
+
 ## References
 
 Chalmers, R. P., & Adkins, M. C. (2020). Writing Effective and Reliable
@@ -74,10 +78,10 @@ summary(x)
 # compare speed to sample()
 system.time(x <- rint(1000, min = 100, max = 1e8))
 #>    user  system elapsed 
-#>   0.000   0.000   0.001 
+#>       0       0       0 
 system.time(x2 <- sample(100:1e8, 1000, replace = TRUE))
 #>    user  system elapsed 
-#>       0       0       0 
+#>   0.001   0.000   0.000 
 
 # sample 1000 integer values within -20 to 20
 x <- rint(1000, min = -20, max = 20)

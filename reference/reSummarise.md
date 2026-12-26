@@ -66,6 +66,11 @@ reSummarise(
   execution then the final SimDesign object may be passed, where the
   generate-analyse information will be extracted from the object instead
 
+  A single `tibble` with the results of several design conditions, as
+  returned by
+  [`runSimulation`](http://philchalmers.github.io/SimDesign/reference/runSimulation.md)
+  without a `summarise` function, requires the `Design` input as well
+
 - Design:
 
   (optional) if `results` input used, and design condition information
@@ -111,6 +116,12 @@ reSummarise(
   which contains all the simulation information as `.rds` files that
   should be carried over into the new files. Only applicable when input
   files are of class `'SimDesign'`
+
+## Value
+
+a `tibble` with the design conditions and the new summary statistics. If
+the `summarise` function returns a list then these are stored in the
+list-column `SUMMARISE`
 
 ## References
 
@@ -208,11 +219,11 @@ res <- runSimulation(design=Design, replications=50, store_results = TRUE,
                      generate=Generate, analyse=Analyse, summarise=Summarise)
 res
 #> # A tibble: 3 × 7
-#>       N   mean median REPLICATIONS SIM_TIME       SEED COMPLETED               
-#>   <dbl>  <dbl>  <dbl>        <dbl> <chr>         <int> <chr>                   
-#> 1    10 10.192 10.230           50 0.01s    1771457935 Fri Dec 18 16:14:08 2026
-#> 2    20 10.146 10.084           50 0.01s     590590962 Fri Dec 18 16:14:08 2026
-#> 3    30 10.257 10.328           50 0.01s     273992574 Fri Dec 18 16:14:08 2026
+#>       N    mean  median REPLICATIONS SIM_TIME       SEED COMPLETED              
+#>   <dbl>   <dbl>   <dbl>        <dbl> <chr>         <int> <chr>                  
+#> 1    10  9.9321  9.8626           50 0.00s    1771457935 Sat Dec 26 02:55:41 20…
+#> 2    20  9.9184  9.8938           50 0.00s     590590962 Sat Dec 26 02:55:41 20…
+#> 3    30 10.152  10.153            50 0.00s     273992574 Sat Dec 26 02:55:41 20…
 
 # same summarise but with bootstrapping
 res2 <- reSummarise(Summarise, results = res, boot_method = 'basic')
@@ -220,8 +231,8 @@ res2
 #> # A tibble: 3 × 7
 #>       N  mean median BOOT_mean_2.5 BOOT_mean_97.5 BOOT_median_2.5
 #>   <dbl> <dbl>  <dbl>         <dbl>          <dbl>           <dbl>
-#> 1    10  10.2   10.2          9.76           10.6            9.69
-#> 2    20  10.1   10.1          9.87           10.4            9.75
-#> 3    30  10.3   10.3          9.99           10.5           10.1 
+#> 1    10  9.93   9.86          9.61           10.2            9.45
+#> 2    20  9.92   9.89          9.59           10.3            9.53
+#> 3    30 10.2   10.2           9.95           10.4            9.91
 #> # ℹ 1 more variable: BOOT_median_97.5 <dbl>
 ```

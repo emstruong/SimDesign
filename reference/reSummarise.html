@@ -19,7 +19,7 @@ and final collection of the respective results."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,9 @@ and final collection of the respective results."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -122,7 +124,10 @@ located within <code>dir</code> will be used</p></dd>
   objects indicating that multiple conditions were performed with no summarise evaluation.</p>
 <p>Alternatively, if <code>store_results = TRUE</code> in the <code><a href="runSimulation.html">runSimulation()</a></code> execution then
   the final SimDesign object may be passed, where the generate-analyse information will be
-  extracted from the object instead</p></dd>
+  extracted from the object instead</p>
+<p>A single <code>tibble</code> with the results of several design conditions, as returned by
+  <code><a href="runSimulation.html">runSimulation</a></code> without a <code>summarise</code> function, requires the <code>Design</code>
+  input as well</p></dd>
 
 
 <dt id="arg-design">Design<a class="anchor" aria-label="anchor" href="#arg-design"></a></dt>
@@ -162,6 +167,11 @@ the simulation information as <code>.rds</code> files that should be carried ove
 new files. Only applicable when input files are of class <code>'SimDesign'</code></p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>a <code>tibble</code> with the design conditions and the new summary statistics. If the
+  <code>summarise</code> function returns a list then these are stored in the list-column <code>SUMMARISE</code></p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Chalmers, R. P., &amp; Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations
@@ -255,11 +265,11 @@ Carlo simulation. <code>Journal of Statistics Education, 24</code>(3), 136-156.
 <span class="r-in"><span>                     generate<span class="op">=</span><span class="va">Generate</span>, analyse<span class="op">=</span><span class="va">Analyse</span>, summarise<span class="op">=</span><span class="va">Summarise</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">res</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 3 × 7</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       N   mean median REPLICATIONS SIM_TIME       SEED COMPLETED               </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    10 10.192 10.230           50 0.01s    <span style="text-decoration: underline;">1</span>771<span style="text-decoration: underline;">457</span>935 Fri Dec 18 16:14:08 2026</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>    20 10.146 10.084           50 0.01s     590<span style="text-decoration: underline;">590</span>962 Fri Dec 18 16:14:08 2026</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>    30 10.257 10.328           50 0.01s     273<span style="text-decoration: underline;">992</span>574 Fri Dec 18 16:14:08 2026</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       N    mean  median REPLICATIONS SIM_TIME       SEED COMPLETED              </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    10  9.932<span style="text-decoration: underline;">1</span>  9.862<span style="text-decoration: underline;">6</span>           50 0.00s    <span style="text-decoration: underline;">1</span>771<span style="text-decoration: underline;">457</span>935 Sat Dec 26 02:55:41 20…</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>    20  9.918<span style="text-decoration: underline;">4</span>  9.893<span style="text-decoration: underline;">8</span>           50 0.00s     590<span style="text-decoration: underline;">590</span>962 Sat Dec 26 02:55:41 20…</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>    30 10.152  10.153            50 0.00s     273<span style="text-decoration: underline;">992</span>574 Sat Dec 26 02:55:41 20…</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># same summarise but with bootstrapping</span></span></span>
 <span class="r-in"><span><span class="va">res2</span> <span class="op">&lt;-</span> <span class="fu">reSummarise</span><span class="op">(</span><span class="va">Summarise</span>, results <span class="op">=</span> <span class="va">res</span>, boot_method <span class="op">=</span> <span class="st">'basic'</span><span class="op">)</span></span></span>
@@ -267,9 +277,9 @@ Carlo simulation. <code>Journal of Statistics Education, 24</code>(3), 136-156.
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 3 × 7</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       N  mean median BOOT_mean_2.5 BOOT_mean_97.5 BOOT_median_2.5</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    10  10.2   10.2          9.76           10.6            9.69</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>    20  10.1   10.1          9.87           10.4            9.75</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>    30  10.3   10.3          9.99           10.5           10.1 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    10  9.93   9.86          9.61           10.2            9.45</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>    20  9.92   9.89          9.59           10.3            9.53</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>    30 10.2   10.2           9.95           10.4            9.91</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 1 more variable: BOOT_median_97.5 &lt;dbl&gt;</span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

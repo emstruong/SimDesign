@@ -82,9 +82,9 @@ files <- dir()
 files[grepl('SIMDESIGN', files)]
 ```
 
-    ## [1] "SIMDESIGN-TEMPFILE_ip-10-0-136-133"      
-    ## [2] "SIMDESIGN-TEMPROWS_ip-10-0-136-133-row-1"
-    ## [3] "SIMDESIGN-TEMPROWS_ip-10-0-136-133-row-2"
+    ## [1] "SIMDESIGN-TEMPFILE_runnervmee2he"      
+    ## [2] "SIMDESIGN-TEMPROWS_runnervmee2he-row-1"
+    ## [3] "SIMDESIGN-TEMPROWS_runnervmee2he-row-2"
 
 Notice here that the simulation stopped at 67% because the third design
 condition threw too many consecutive errors (this is a built-in
@@ -135,6 +135,43 @@ though these are generally only useful under exceptional circumstances
 (e.g., when the generate-analyse results are unusual but did not throw a
 warning or error message, yet should be inspected interactively).
 
+### Saving progress within a condition
+
+By default the temporary file is updated whenever a row in the `design`
+has been completed, so an interruption loses the replications of the row
+that was being evaluated. When single conditions take hours the
+replications can be saved in smaller blocks as well. For instance, the
+following saves the results after every 500 replications
+
+``` r
+
+res <- runSimulation(design=Design, replications=10000, generate=Generate, 
+                     analyse=Analyse, summarise=Summarise,
+                     save_details=list(checkpoint=500))
+```
+
+Running the same code again after an interruption continues from the
+last block that was saved. As each replication has its own random number
+stream the final results are identical to those of a simulation that was
+not interrupted, even if the number of cores is changed in between. The
+cores wait for each other at the end of every block, so blocks should
+contain many times more replications than there are cores.
+
+Two things are worth knowing about resuming, with or without
+checkpoints. First, only the unfinished part of the simulation is
+evaluated, so rows that were already completed are not affected by
+changes to the code. If the changes matter for these rows then the
+simulation has to start from the beginning, which requires removing the
+temporary files with
+[`SimClean()`](http://philchalmers.github.io/SimDesign/reference/SimClean.md)
+or using `runSimulation(..., resume = FALSE)`. Second, the temporary
+files are looked up in the working directory, so R must be started in
+the same location as before.
+
+On a cluster where the job may resume on another node also set
+`save_details = list(checkpoint=500, compname='some_name')`, because the
+names of the temporary files include the name of the computer.
+
 ## `store_results` (`TRUE` by default)
 
 Passing `store_results = TRUE` stores the `results` object information
@@ -158,17 +195,17 @@ results
 ```
 
     ## # A tibble: 9 × 2
-    ##       N     p
-    ##   <dbl> <dbl>
-    ## 1    10 0.363
-    ## 2    10 0.816
-    ## 3    10 0.555
-    ## 4    20 0.674
-    ## 5    20 0.481
-    ## 6    20 0.120
-    ## 7    30 0.664
-    ## 8    30 0.527
-    ## 9    30 0.848
+    ##       N      p
+    ##   <dbl>  <dbl>
+    ## 1    10 0.931 
+    ## 2    10 0.976 
+    ## 3    10 0.662 
+    ## 4    20 0.776 
+    ## 5    20 0.313 
+    ## 6    20 0.322 
+    ## 7    30 0.290 
+    ## 8    30 0.0397
+    ## 9    30 0.906
 
 Note that this should be used if the number of replications/`design`
 conditions is small enough to warrant such storage; otherwise, the R
@@ -215,7 +252,7 @@ str(row1)
     ##  $ condition    : tibble [1 × 1] (S3: tbl_df/tbl/data.frame)
     ##   ..$ N: num 10
     ##  $ results      :'data.frame':   1000 obs. of  1 variable:
-    ##   ..$ p: num [1:1000] 0.976 0.397 0.143 0.595 0.453 ...
+    ##   ..$ p: num [1:1000] 0.0133 0.9469 0.8027 0.7952 0.6666 ...
     ##  $ errors       : 'table' int[0 (1d)] 
     ##   ..- attr(*, "dimnames")=List of 1
     ##   .. ..$ : NULL
@@ -241,12 +278,12 @@ head(row1$results)
 ```
 
     ##        p
-    ## 1 0.9759
-    ## 2 0.3974
-    ## 3 0.1430
-    ## 4 0.5947
-    ## 5 0.4534
-    ## 6 0.2007
+    ## 1 0.0133
+    ## 2 0.9469
+    ## 3 0.8027
+    ## 4 0.7952
+    ## 5 0.6666
+    ## 6 0.3495
 
 or, equivalently, with the
 [`SimResults()`](http://philchalmers.github.io/SimDesign/reference/SimResults.md)
@@ -261,7 +298,7 @@ str(row1)
 
     ## tibble [1,000 × 2] (S3: tbl_df/tbl/data.frame)
     ##  $ N: num [1:1000] 10 10 10 10 10 10 10 10 10 10 ...
-    ##  $ p: num [1:1000] 0.976 0.397 0.143 0.595 0.453 ...
+    ##  $ p: num [1:1000] 0.0133 0.9469 0.8027 0.7952 0.6666 ...
 
 The
 [`SimResults()`](http://philchalmers.github.io/SimDesign/reference/SimResults.md)
@@ -278,7 +315,7 @@ str(input)
 
     ## tibble [3,000 × 2] (S3: tbl_df/tbl/data.frame)
     ##  $ N: num [1:3000] 10 10 10 10 10 10 10 10 10 10 ...
-    ##  $ p: num [1:3000] 0.976 0.397 0.143 0.595 0.453 ...
+    ##  $ p: num [1:3000] 0.0133 0.9469 0.8027 0.7952 0.6666 ...
 
 Should the need arise to remove the results directory then the
 [`SimClean()`](http://philchalmers.github.io/SimDesign/reference/SimClean.md)
@@ -289,6 +326,107 @@ directories.
 
 SimClean(results = TRUE)
 ```
+
+## Working with a saved simulation
+
+### Computing other summaries
+
+As long as the results of the replications were stored, with either
+`store_results` or `save_results`, other summary statistics can be
+computed at any time without running the simulation again. In the
+following the simulation is read from a file, as one might do some
+months later, and summarised with a different $`\alpha`$ level.
+
+``` r
+
+res <- runSimulation(Design, replications = 1000, filename='my-simple-sim',
+                     generate=Generate, analyse=Analyse, summarise=Summarise)
+
+# in a new R session
+library(SimDesign)
+res <- readRDS('my-simple-sim.rds')
+res
+```
+
+    ## # A tibble: 3 × 6
+    ##       N     p REPLICATIONS SIM_TIME       SEED COMPLETED               
+    ##   <dbl> <dbl>        <dbl> <chr>         <int> <chr>                   
+    ## 1    10 0.045         1000 0.08s    1147691737 Sat Dec 26 02:57:21 2026
+    ## 2    20 0.044         1000 0.07s      57500133 Sat Dec 26 02:57:21 2026
+    ## 3    30 0.039         1000 0.07s    1587828514 Sat Dec 26 02:57:22 2026
+
+``` r
+
+Summarise_new <- function(condition, results, fixed_objects) {
+    ret <- c(alpha.01 = unname(EDR(results, alpha = .01)),
+             alpha.10 = unname(EDR(results, alpha = .10)))
+    ret
+}
+
+reSummarise(Summarise_new, results = res)
+```
+
+    ## # A tibble: 3 × 3
+    ##       N alpha.01 alpha.10
+    ##   <dbl>    <dbl>    <dbl>
+    ## 1    10    0.008    0.099
+    ## 2    20    0.01     0.087
+    ## 3    30    0.011    0.089
+
+If the results were written to a directory with `save_results = TRUE`
+then use `reSummarise(Summarise_new, dir = 'name-of-directory')`
+instead.
+
+### Adding conditions
+
+It often becomes apparent only later on that another condition would
+have been useful. This condition can be evaluated by itself, and added
+to the previous simulation with
+[`rbind()`](https://rdrr.io/r/base/cbind.html).
+
+``` r
+
+extra <- runSimulation(createDesign(N = 100), replications = 1000, 
+                       generate=Generate, analyse=Analyse, summarise=Summarise)
+rbind(res, extra)
+```
+
+    ## # A tibble: 4 × 6
+    ##       N     p REPLICATIONS SIM_TIME       SEED COMPLETED               
+    ##   <dbl> <dbl>        <dbl> <chr>         <int> <chr>                   
+    ## 1    10 0.045         1000 0.08s    1147691737 Sat Dec 26 02:57:21 2026
+    ## 2    20 0.044         1000 0.07s      57500133 Sat Dec 26 02:57:21 2026
+    ## 3    30 0.039         1000 0.07s    1587828514 Sat Dec 26 02:57:22 2026
+    ## 4   100 0.061         1000 0.08s    2070518142 Sat Dec 26 02:57:22 2026
+
+### What else is stored?
+
+The final object contains more information than is printed. The
+following can be extracted with
+[`SimExtract()`](http://philchalmers.github.io/SimDesign/reference/SimExtract.md),
+among others.
+
+| Input to `what` | Returns |
+|:---|:---|
+| `'results'` | Results of every replication (same as [`SimResults()`](http://philchalmers.github.io/SimDesign/reference/SimResults.md)) |
+| `'design'` | The original design |
+| `'seeds'` | Seeds for each condition, which can be passed to `runSimulation(..., seed)` |
+| `'errors'`, `'warnings'` | Number of times that each message occurred |
+| `'error_seeds'` | Random number states that led to the errors |
+| `'functions'` | The functions that were used |
+| `'sessionInfo'` | Versions of R and of the packages |
+
+``` r
+
+SimExtract(res, what = 'seeds')
+```
+
+    ## [1] 1147691737   57500133 1587828514
+
+This makes the file saved by `filename` a fairly complete record of the
+simulation, and a good candidate for sharing alongside a publication.
+The functions and seeds are included, though any files that were read by
+the functions are not.
 
 ## Recommendations
 

@@ -506,12 +506,14 @@ print(x, list2char = TRUE, ...)
 - seed:
 
   a vector or list of integers to be used for reproducibility. The
-  length of the vector must be equal the number of rows in `design`. If
-  the input is a vector then
-  [`set.seed`](https://rdrr.io/r/base/Random.html) or
-  [`clusterSetRNGStream`](https://rdrr.io/r/parallel/RngStream.html) for
-  each condition will be called, respectively. If a list is provided
-  then these numbers must have been generated from
+  length of the vector must be equal the number of rows in `design`.
+  Each replication uses its own random number stream derived from these
+  seeds, and therefore the same `seed` gives the same results regardless
+  of how the replications are distributed (e.g., on a single core or on
+  any number of cores; see `replication_streams` in the `control` list,
+  which can also be used to reproduce results from versions up to 2.29).
+
+  If a list is provided then these numbers must have been generated from
   [`genSeeds`](http://philchalmers.github.io/SimDesign/reference/genSeeds.md).
   The list approach ensures random number generation independence across
   conditions and replications, while the vector input ensures
@@ -632,6 +634,26 @@ print(x, list2char = TRUE, ...)
       information to using the `qs2` format. If not specified the
       following will be used: `paste0('SIMDESIGN-TEMPFILE_', compname)`
 
+  `checkpoint`
+
+  :   number of replications after which to save the progress *within* a
+      `design` row (e.g., `save_details = list(checkpoint = 500)`). If
+      the simulation is interrupted then running the same code again
+      continues after the last replication that was saved, and returns
+      the same results as a simulation that was not interrupted, also
+      when the number of cores has changed. By default progress is only
+      saved after each complete row.
+
+      The cores wait for each other before every save, so for efficiency
+      choose a number that is many times the number of cores, and that
+      takes minutes rather than seconds to evaluate. Requires
+      `save = TRUE` and a `summarise` function. When jobs may be resumed
+      on another computer (e.g., another node of an HPC cluster) set
+      `compname` as well, as the temporary files are otherwise named
+      after the computer. Also supported by
+      [`runArraySimulation`](http://philchalmers.github.io/SimDesign/reference/runArraySimulation.md),
+      which names these files after the array ID
+
 - control:
 
   a list for extra information flags for controlling less commonly used
@@ -735,6 +757,47 @@ print(x, list2char = TRUE, ...)
       Set this to `TRUE` when replicating warning messages is important,
       however be aware that too many warnings messages raised during the
       simulation implementation could cause RAM related issues.
+
+  `load_balance`
+
+  :   logical; send the replications to the cores in small chunks, where
+      a core receives its next chunk whenever it has finished one? This
+      keeps all cores busy when some replications take longer than
+      others, and does not affect the results, as each replication has
+      its own random number stream (see `replication_streams`, without
+      which the replications are not balanced).
+
+      Default is `TRUE` when using a cluster and `FALSE` when
+      `parallel = 'future'`, because some `future` plans have a high
+      cost per chunk (e.g., submitting a job to a scheduler). Has no
+      effect when `cl` was created by
+      [`mirai::make_cluster()`](https://mirai.r-lib.org/reference/make_cluster.html),
+      which hands out its work in turn; use `parallel = TRUE` without
+      `cl` instead
+
+  `replication_streams`
+
+  :   logical (default is `TRUE`); give every replication its own
+      L'Ecuyer-CMRG random number stream, derived from the `seed` of the
+      respective `design` row? When `TRUE` the same `seed` gives the
+      same results whether the replications are evaluated on a single
+      core, on any number of cores (including with `load_balance`), with
+      `parallel = 'future'`, or by
+      [`runArraySimulation`](http://philchalmers.github.io/SimDesign/reference/runArraySimulation.md)
+      with `seed = genSeeds(design, iseed = iseed)`. The random numbers
+      used in the `prepare` and `summarise` functions, and in the
+      bootstrap, are covered as well.
+
+      When `FALSE` the streams belong to the cores instead, so the same
+      `seed` gives different results when, for example, the number of
+      cores changes. This was the behaviour up to version 2.29, and is
+      only required to reproduce results from these versions (with the
+      same number of cores).
+
+      Note that when `TRUE` results may still depend on where they were
+      computed if the functions supplied use other sources of randomness
+      (e.g., external software), or if computers differ in their
+      numerical libraries
 
   `include_replication_index` or `include_reps`
 
@@ -1171,27 +1234,26 @@ Final
 #> # A tibble: 3 × 7
 #>       N      mu      SE REPLICATIONS SIM_TIME       SEED COMPLETED              
 #>   <dbl>   <dbl>   <dbl>        <dbl> <chr>         <int> <chr>                  
-#> 1    10 10.202  1.4729             2 0.00s     533810122 Fri Dec 18 16:14:11 20…
-#> 2    20 10.885  0.31864            2 0.00s    1340659367 Fri Dec 18 16:14:11 20…
-#> 3    30  9.6268 1.2548             2 0.00s     881068069 Fri Dec 18 16:14:11 20…
+#> 1    10 12.250  0.30579            2 0.00s     533810122 Sat Dec 26 02:55:44 20…
+#> 2    20  9.8396 0.56258            2 0.00s    1340659367 Sat Dec 26 02:55:44 20…
+#> 3    30  9.9581 0.30828            2 0.00s     881068069 Sat Dec 26 02:55:44 20…
 (results <- SimResults(Final))
 #> # A tibble: 6 × 2
 #>       N  mean
 #>   <dbl> <dbl>
-#> 1    10 11.2 
-#> 2    10  9.16
-#> 3    20 10.7 
-#> 4    20 11.1 
-#> 5    30 10.5 
-#> 6    30  8.74
+#> 1    10 12.5 
+#> 2    10 12.0 
+#> 3    20  9.44
+#> 4    20 10.2 
+#> 5    30  9.74
+#> 6    30 10.2 
 results |> group_by(N) |> descript()
 #> # A tibble: 3 × 12
-#>       N VARIABLE     n  mean  trim median    sd   IQR      skew  kurt   min
-#>   <dbl> <fct>    <dbl> <dbl> <dbl>  <dbl> <dbl> <dbl>     <dbl> <dbl> <dbl>
-#> 1    10 mean         2 10.2  10.2   10.2  1.47  1.04   0        -2.75  9.16
-#> 2    20 mean         2 10.9  10.9   10.9  0.319 0.225  4.16e-15 -2.75 10.7 
-#> 3    30 mean         2  9.63  9.63   9.63 1.25  0.887 -1.10e-15 -2.75  8.74
-#> # ℹ 1 more variable: max <dbl>
+#>       N VARIABLE     n  mean  trim median    sd   IQR     skew  kurt   min   max
+#>   <dbl> <fct>    <dbl> <dbl> <dbl>  <dbl> <dbl> <dbl>    <dbl> <dbl> <dbl> <dbl>
+#> 1    10 mean         2 12.2  12.2   12.2  0.306 0.216 4.37e-15 -2.75 12.0   12.5
+#> 2    20 mean         2  9.84  9.84   9.84 0.563 0.398 0        -2.75  9.44  10.2
+#> 3    30 mean         2  9.96  9.96   9.96 0.308 0.218 4.32e-15 -2.75  9.74  10.2
 
 # reproduce exact simulation
 Final_rep <- runSimulation(design=Design, replications=2, seed=Final$SEED,
@@ -1200,27 +1262,26 @@ Final_rep
 #> # A tibble: 3 × 7
 #>       N      mu      SE REPLICATIONS SIM_TIME       SEED COMPLETED              
 #>   <dbl>   <dbl>   <dbl>        <dbl> <chr>         <int> <chr>                  
-#> 1    10 10.202  1.4729             2 0.00s     533810122 Fri Dec 18 16:14:12 20…
-#> 2    20 10.885  0.31864            2 0.00s    1340659367 Fri Dec 18 16:14:12 20…
-#> 3    30  9.6268 1.2548             2 0.00s     881068069 Fri Dec 18 16:14:12 20…
+#> 1    10 12.250  0.30579            2 0.00s     533810122 Sat Dec 26 02:55:44 20…
+#> 2    20  9.8396 0.56258            2 0.00s    1340659367 Sat Dec 26 02:55:44 20…
+#> 3    30  9.9581 0.30828            2 0.00s     881068069 Sat Dec 26 02:55:44 20…
 (results <- SimResults(Final_rep))
 #> # A tibble: 6 × 2
 #>       N  mean
 #>   <dbl> <dbl>
-#> 1    10 11.2 
-#> 2    10  9.16
-#> 3    20 10.7 
-#> 4    20 11.1 
-#> 5    30 10.5 
-#> 6    30  8.74
+#> 1    10 12.5 
+#> 2    10 12.0 
+#> 3    20  9.44
+#> 4    20 10.2 
+#> 5    30  9.74
+#> 6    30 10.2 
 results |> group_by(N) |> descript()
 #> # A tibble: 3 × 12
-#>       N VARIABLE     n  mean  trim median    sd   IQR      skew  kurt   min
-#>   <dbl> <fct>    <dbl> <dbl> <dbl>  <dbl> <dbl> <dbl>     <dbl> <dbl> <dbl>
-#> 1    10 mean         2 10.2  10.2   10.2  1.47  1.04   0        -2.75  9.16
-#> 2    20 mean         2 10.9  10.9   10.9  0.319 0.225  4.16e-15 -2.75 10.7 
-#> 3    30 mean         2  9.63  9.63   9.63 1.25  0.887 -1.10e-15 -2.75  8.74
-#> # ℹ 1 more variable: max <dbl>
+#>       N VARIABLE     n  mean  trim median    sd   IQR     skew  kurt   min   max
+#>   <dbl> <fct>    <dbl> <dbl> <dbl>  <dbl> <dbl> <dbl>    <dbl> <dbl> <dbl> <dbl>
+#> 1    10 mean         2 12.2  12.2   12.2  0.306 0.216 4.37e-15 -2.75 12.0   12.5
+#> 2    20 mean         2  9.84  9.84   9.84 0.563 0.398 0        -2.75  9.44  10.2
+#> 3    30 mean         2  9.96  9.96   9.96 0.308 0.218 4.32e-15 -2.75  9.74  10.2
 
 if (FALSE) { # \dontrun{
 # run with more standard number of replications
@@ -1395,16 +1456,16 @@ res
 #> # A tibble: 36 × 9
 #>    sample_size group_size_ratio standard_deviation_ratio welch independent
 #>          <dbl>            <dbl>                    <dbl> <dbl>       <dbl>
-#>  1          30                1                      0.5   0           0  
-#>  2          60                1                      0.5   0           0  
-#>  3          90                1                      0.5   0           0  
-#>  4         120                1                      0.5   0           0  
-#>  5          30                4                      0.5   0.5         0.5
-#>  6          60                4                      0.5   0           0.5
-#>  7          90                4                      0.5   0           0  
-#>  8         120                4                      0.5   0           0  
-#>  9          30                8                      0.5   0           0.5
-#> 10          60                8                      0.5   0           0.5
+#>  1          30                1                      0.5     0         0  
+#>  2          60                1                      0.5     0         0  
+#>  3          90                1                      0.5     0         0  
+#>  4         120                1                      0.5     0         0  
+#>  5          30                4                      0.5     0         0  
+#>  6          60                4                      0.5     0         0.5
+#>  7          90                4                      0.5     0         0  
+#>  8         120                4                      0.5     0         0  
+#>  9          30                8                      0.5     0         0.5
+#> 10          60                8                      0.5     0         0.5
 #> # ℹ 26 more rows
 #> # ℹ 4 more variables: REPLICATIONS <dbl>, SIM_TIME <chr>, SEED <int>,
 #> #   COMPLETED <chr>
@@ -1530,7 +1591,7 @@ res %>% summarise(mean(welch), mean(independent))
 #> # A tibble: 1 × 2
 #>   `mean(welch)` `mean(independent)`
 #>           <dbl>               <dbl>
-#> 1        0.0556              0.0833
+#> 1        0.0556               0.111
 res %>% group_by(standard_deviation_ratio, group_size_ratio) %>%
    summarise(mean(welch), mean(independent))
 #> `summarise()` has regrouped the output.
@@ -1545,13 +1606,13 @@ res %>% group_by(standard_deviation_ratio, group_size_ratio) %>%
 #>   standard_deviation_ratio group_size_ratio `mean(welch)` `mean(independent)`
 #>                      <dbl>            <dbl>         <dbl>               <dbl>
 #> 1                      0.5                1         0                   0    
-#> 2                      0.5                4         0.125               0.25 
-#> 3                      0.5                8         0                   0.375
-#> 4                      1                  1         0                   0    
-#> 5                      1                  4         0                   0.125
-#> 6                      1                  8         0.125               0    
+#> 2                      0.5                4         0                   0.125
+#> 3                      0.5                8         0.125               0.5  
+#> 4                      1                  1         0.125               0.125
+#> 5                      1                  4         0.125               0.25 
+#> 6                      1                  8         0                   0    
 #> 7                      2                  1         0                   0    
-#> 8                      2                  4         0.125               0    
+#> 8                      2                  4         0                   0    
 #> 9                      2                  8         0.125               0    
 
 # quick ANOVA analysis method with all two-way interactions
@@ -1618,16 +1679,16 @@ dd
 #> # A tibble: 72 × 4
 #>    group_size_ratio standard_deviation_ratio stats       value
 #>               <dbl>                    <dbl> <chr>       <dbl>
-#>  1                1                      0.5 welch         0  
-#>  2                1                      0.5 independent   0  
-#>  3                1                      0.5 welch         0  
-#>  4                1                      0.5 independent   0  
-#>  5                1                      0.5 welch         0  
-#>  6                1                      0.5 independent   0  
-#>  7                1                      0.5 welch         0  
-#>  8                1                      0.5 independent   0  
-#>  9                4                      0.5 welch         0.5
-#> 10                4                      0.5 independent   0.5
+#>  1                1                      0.5 welch           0
+#>  2                1                      0.5 independent     0
+#>  3                1                      0.5 welch           0
+#>  4                1                      0.5 independent     0
+#>  5                1                      0.5 welch           0
+#>  6                1                      0.5 independent     0
+#>  7                1                      0.5 welch           0
+#>  8                1                      0.5 independent     0
+#>  9                4                      0.5 welch           0
+#> 10                4                      0.5 independent     0
 #> # ℹ 62 more rows
 
 ggplot(dd, aes(factor(group_size_ratio), value)) + geom_boxplot() +

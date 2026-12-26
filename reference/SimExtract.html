@@ -11,7 +11,7 @@ final simulation object."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,7 +26,9 @@ final simulation object."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -102,7 +104,9 @@ final simulation object.</p>
 
 
   <dt><code>'error_seeds'</code> and <code>'warning_seeds'</code></dt>
-<dd><p>to extract the associated <code>.Random.seed</code> values associated with the ERROR/WARNING messages</p></dd>
+<dd><p>to extract the associated <code>.Random.seed</code> values associated with the ERROR/WARNING messages.
+  When the seeds differ in length (e.g., as some rows in <code>design</code> were not evaluated in
+  parallel) the shorter ones are padded with <code>NA</code>s, which <code>load_seed</code> ignores</p></dd>
 
 
   <dt><code>'prepare_seeds'</code></dt>
@@ -152,6 +156,11 @@ effectively the same, and likely should be reported in the same columns of the e
 <dd><p>logical; append the design conditions when extracting error/warning messages?</p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>the requested information, where the type of object depends on <code>what</code> (e.g., a
+  <code>tibble</code> for <code>'design'</code>). <code>NULL</code> is returned if the information was not stored</p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Chalmers, R. P., &amp; Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations

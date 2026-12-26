@@ -620,6 +620,75 @@ to the `.slurm` instructions.
 Once complete you can now go get a beer, coffee, or whatever else
 tickles your fancy to celebrate as the hard part is over.
 
+### Test the array jobs before submitting
+
+Mistakes in the array setup are easier to find on your own computer than
+in the output of 300 jobs. As `arrayID` is only a number the jobs can be
+imitated with a loop, using fewer rows and replications than in the
+actual study.
+
+``` r
+
+Design_test <- expandDesign(Design, repeat_conditions = 2)
+replications_test <- expandReplications(20, repeat_conditions = 2)
+
+for(i in 1:nrow(Design_test))
+    runArraySimulation(design=Design_test, replications=replications_test,
+                       generate=Generate, analyse=Analyse,
+                       summarise=Summarise, iseed=1276149341, arrayID=i,
+                       dirname='testfiles', filename='mysim', verbose=FALSE)
+
+dir('testfiles')
+```
+
+    ## [1] "mysim-1.rds" "mysim-2.rds" "mysim-3.rds" "mysim-4.rds" "mysim-5.rds"
+    ## [6] "mysim-6.rds"
+
+``` r
+
+# all files are from the same computer, so package versions need not be compared
+SimCollect('testfiles/', warn_mismatch=FALSE)
+```
+
+    ## # A tibble: 3 × 6
+    ##       N    mean median REPLICATIONS SIM_TIME COMPLETED               
+    ##   <dbl>   <dbl>  <dbl>        <dbl> <chr>    <chr>                   
+    ## 1    10 10.466  9.9781           20 0.01s    Sat Dec 26 02:56:54 2026
+    ## 2    20  9.9867 9.9854           20 0.00s    Sat Dec 26 02:56:54 2026
+    ## 3    30  9.9803 9.9463           20 0.00s    Sat Dec 26 02:56:54 2026
+
+After this submit only a few of the jobs, for instance with
+`sbatch --array=1-3 simulation.slurm`, to verify that R, the packages,
+and the directories are available on the cluster as well. The files of
+these jobs are part of the study, so if everything went well continue
+with `sbatch --array=4-300 simulation.slurm`.
+
+### How much time to request?
+
+Jobs that request less time usually start earlier, though jobs that
+request too little are terminated. The time that a small run takes gives
+a first estimate. `SIM_TIME` contains the number of seconds for each
+condition, which
+[`timeFormater()`](http://philchalmers.github.io/SimDesign/reference/timeFormater.md)
+can translate to the format that Slurm uses.
+
+``` r
+
+pilot <- runSimulation(Design, replications=50, verbose=FALSE, 
+                       generate=Generate, analyse=Analyse, summarise=Summarise)
+
+# time for 1 million replications in the slowest condition
+seconds <- max(pilot$SIM_TIME) / 50 * 1e6
+timeFormater(seconds, input='sec', output='SBATCH')
+```
+
+    ## [1] "0:02:40"
+
+Request clearly more than this estimate, for example twice as much, as
+the computers in the cluster may be slower than your own, and because
+the time varies between jobs. If you are unsure, the FAQ section
+describes how to avoid losing results when the time runs out.
+
 ## Post-evaluation: Combine the files
 
 After some time has elapsed, and the job evaluation is now complete,
@@ -795,7 +864,41 @@ other useful Slurm commands.
     scancel <jobid>         # cancel a specific job
     scancel -u <username>   # cancel all queued and running jobs for a specific user
 
-### My HPC cluster excution time is limited and terminates before the simulation is complete
+### My design has more rows than the scheduler allows
+
+Schedulers limit the largest number that can be used in `--array`. If
+the limit is 10,000 while the expanded design has 12,000 rows, then
+submit the first 10,000 as usual. For the remaining rows use a second
+script with `#SBATCH --array=1-2000`, and shift the ID by a constant.
+
+``` r
+
+# arrays 1-2000 evaluate rows 10001-12000
+arrayID <- getArrayID(ID.shift = 10000)
+```
+
+As an alternative each job could evaluate more than one row by way of
+the `array2row` argument.
+
+### My cluster does not use Slurm
+
+The function
+[`getArrayID()`](http://philchalmers.github.io/SimDesign/reference/getArrayID.md)
+reads the environment variable that is set by Slurm. For other
+schedulers pass the array ID to the script as an argument, and extract
+it by its position. For instance, the last line for a TORQUE scheduler
+could be `Rscript --vanilla mySimDesignScript.R $PBS_ARRAYID`, where the
+R script then contains
+
+``` r
+
+# first argument after the name of the script
+arrayID <- getArrayID(type = 1)
+```
+
+The remaining code does not change.
+
+### My HPC cluster execution time is limited and terminates before the simulation is complete
 
 This issue is important whenever the HPC cluster has mandatory time/RAM
 limits for the job submissions, where the array job may not complete
@@ -837,6 +940,31 @@ target `replications` will be missed on the first job submission batch.
 Therefore, and as is covered in the next section, a new job must be
 submitted to the scheduler that is mindful of the initial simulation
 history (particularly, the `.Random.seed` states).
+
+Alternatively, the progress of each job can be saved while it is
+running. With the following the results are stored after every 100
+replications, in temporary files that are named after the array ID.
+
+``` r
+
+# save after every 100 replications
+runArraySimulation(design=Design300, replications=replications,
+                   generate=Generate, analyse=Analyse,
+                   summarise=Summarise, iseed=iseed, arrayID=arrayID, 
+                   dirname='mysimfiles', filename='mysim',
+                   save_details=list(checkpoint=100))   
+```
+
+If Slurm terminates a job then submit the same script again with the
+array IDs that did not finish, for instance
+`sbatch --array=14,57 mysim.slurm`, where `SimCheck('mysimfiles/')`
+lists the files that are missing. These jobs continue after the last
+replications that were saved, on whichever node they are assigned to,
+and return the same results as if they had not been terminated. This
+does require that the script, including `iseed`, was not changed, and
+that all submissions use the same working directory. Do not combine this
+with `max_time`, as a job that stopped at this limit is considered
+complete and will not be continued.
 
 ### Uploading array jobs related to previous array submissions
 

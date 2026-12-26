@@ -25,7 +25,7 @@ vignette for a brief tutorial of this setup."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,7 +40,9 @@ vignette for a brief tutorial of this setup."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -98,7 +100,7 @@ vignette for a brief tutorial of this setup.</p>
 <span>  save_details <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="va">verbose</span>,</span>
-<span>  progress <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  progress <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -184,7 +186,16 @@ file</p></dd>
 
 <dt id="arg-save-details">save_details<a class="anchor" aria-label="anchor" href="#arg-save-details"></a></dt>
 <dd><p>optional list of extra file saving details.
-See <code><a href="runSimulation.html">runSimulation</a></code></p></dd>
+  See <code><a href="runSimulation.html">runSimulation</a></code>.</p>
+<p>Specifically, <code>save_details = list(checkpoint = 500)</code> saves the progress of each job after
+  every 500 replications, so that a job that was terminated by the scheduler continues from there when
+  it is submitted again with the same <code>arrayID</code>, and returns the same results as a job that
+  was not terminated. The temporary files are stored in the working directory (or <code>out_rootdir</code>)
+  and are named after <code>filename</code>, the array ID, and the row in <code>design</code>, so jobs may run at
+  the same time and may continue on another node. They are removed when the job is complete.
+  Only submit jobs again whose final file is missing (see
+  <code><a href="SimCheck.html">SimCheck</a></code>), and note that a job which stopped because it reached
+  <code>max_time</code> is complete, and so will not continue</p></dd>
 
 
 <dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
@@ -224,6 +235,12 @@ can be tracked in locally stored files (e.g., in SLURM, the <code>.out</code> fi
 <code><a href="runSimulation.html">runSimulation</a></code> this is set to <code>FALSE</code> by default</p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>invisibly returns the object from <code><a href="runSimulation.html">runSimulation</a></code>, or <code>NULL</code> if several
+  design rows were evaluated within the array job. In both cases the results are saved to the
+  hard-drive, to be collected later with <code><a href="SimCollect.html">SimCollect</a></code></p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Due to the nature of how the replication are split it is important that

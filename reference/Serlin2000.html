@@ -17,7 +17,7 @@ experiment (hence, can be obtained a priori)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,7 +32,9 @@ experiment (hence, can be obtained a priori)."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -102,6 +104,12 @@ indicates a 95% interval</p></dd>
 
 </dl></div>
     <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>returns a <code>data.frame</code> with the critical values <code>CV1</code> and <code>CV2</code>. If
+  <code>p</code> is supplied there is one row per element, which also contains the test statistic,
+  its p-value, and whether the rate is considered robust</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Chalmers, R. P., &amp; Adkins, M. C.  (2020). Writing Effective and Reliable Monte Carlo Simulations
 with the SimDesign Package. <code>The Quantitative Methods for Psychology, 16</code>(4), 248-280.
@@ -131,7 +139,7 @@ Carlo simulation. <code>Journal of Statistics Education, 24</code>(3), 136-156.
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.06     -2.176429 0.01476161    yes 0.03815878 0.06259781</span>
 <span class="r-in"><span><span class="fu">Serlin2000</span><span class="op">(</span>p <span class="op">=</span> <span class="fl">.076</span>, alpha <span class="op">=</span> <span class="fl">.05</span>, delta <span class="op">=</span> <span class="fl">.025</span>, R <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       p z(|p-a| - d))  Pr(&gt;|z|) robust        CV1        CV2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.076     0.1450953 0.4423178     no 0.03815878 0.06259781</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.076     0.1450953 0.5576822     no 0.03815878 0.06259781</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># multiple p-values</span></span></span>
 <span class="r-in"><span><span class="fu">Serlin2000</span><span class="op">(</span>p <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">.05</span>, <span class="fl">.06</span>, <span class="fl">.07</span><span class="op">)</span>, alpha <span class="op">=</span> <span class="fl">.05</span>, delta <span class="op">=</span> <span class="fl">.025</span>, R <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span></span>

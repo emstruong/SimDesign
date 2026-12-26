@@ -18,8 +18,8 @@ MSRSE(SE, SD, percent = FALSE, unname = FALSE)
 
   a `numeric` scalar/vector indicating the average standard errors
   across the replications, or a `matrix` of collected standard error
-  estimates themselves to be used to compute the average standard
-  errors. Each column/element in this input corresponds to the
+  estimates themselves to be used to compute the average squared
+  standard errors. Each column/element in this input corresponds to the
   column/element in `SD`
 
 - SD:
@@ -43,9 +43,9 @@ MSRSE(SE, SD, percent = FALSE, unname = FALSE)
 
 returns a `vector` of ratios indicating the relative performance of the
 standard error estimates to the observed parameter standard deviation.
-Values less than 1 indicate that the standard errors were larger than
+Values greater than 1 indicate that the standard errors were larger than
 the standard deviation of the parameters (hence, the SEs are interpreted
-as more conservative), while values greater than 1 were smaller than the
+as more conservative), while values less than 1 were smaller than the
 standard deviation of the parameters (i.e., more liberal SEs)
 
 ## Details
@@ -103,8 +103,8 @@ results <- runSimulation(replications=500, generate=Generate,
                          analyse=Analyse, summarise=Summarise)
 results
 #> # A tibble: 1 × 6
-#>   `SE.(Intercept)`   SE.X REPLICATIONS SIM_TIME      SEED COMPLETED             
-#>              <dbl>  <dbl>        <dbl> <chr>        <int> <chr>                 
-#> 1          0.98822 1.1781          500 0.38s    402147477 Fri Dec 18 16:13:52 2…
+#>   `SE.(Intercept)`    SE.X REPLICATIONS SIM_TIME      SEED COMPLETED            
+#>              <dbl>   <dbl>        <dbl> <chr>        <int> <chr>                
+#> 1          0.95256 0.93181          500 0.25s    402147477 Sat Dec 26 02:55:28 …
 
 ```

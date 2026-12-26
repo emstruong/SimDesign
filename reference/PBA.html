@@ -23,7 +23,7 @@ See Waeber, Frazier, and Henderson (2013) for details."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SimDesign</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.29.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,7 +38,9 @@ See Waeber, Frazier, and Henderson (2013) for details."></head><body>
     <li><a class="dropdown-item" href="../articles/Fixed_obj_fun.html">Exporting objects and functions from the workspace</a></li>
     <li><a class="dropdown-item" href="../articles/HPC-computing.html">Distributing jobs for high-performance computing (HPC) clusters (e.g., via Slurm)</a></li>
     <li><a class="dropdown-item" href="../articles/MultipleAnalyses.html">Multiple analysis functions</a></li>
+    <li><a class="dropdown-item" href="../articles/Non-convergence.html">Handling non-convergence</a></li>
     <li><a class="dropdown-item" href="../articles/Parallel-computing.html">Parallel computing information</a></li>
+    <li><a class="dropdown-item" href="../articles/Planning-reporting.html">From a plan to reported results</a></li>
     <li><a class="dropdown-item" href="../articles/Saving-results.html">Saving simulation results and state</a></li>
     <li><a class="dropdown-item" href="../articles/SimDesign-intro.html">Introduction to the SimDesign package</a></li>
   </ul></li>
@@ -200,6 +202,13 @@ console?</p></dd>
 
 </dl></div>
     <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>an object of class <code>'PBA'</code>, which is a list containing the estimated <code>root</code>,
+  the number of iterations (<code>iter</code>), whether the search terminated before <code>maxiter</code>
+  (<code>terminated_early</code>), and the history of the estimates. If
+  <code>check.interval.only = TRUE</code> a single logical value is returned instead</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Horstein, M. (1963). Sequential transmission using noiseless feedback.
 IEEE Trans. Inform. Theory, 9(3):136-143.</p>
@@ -254,10 +263,10 @@ Society for Industrial &amp; Applied Mathematics (SIAM), 51, 2261-2279.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $time</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.10s</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.21s</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $iterations</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 172</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 164</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span><span class="va">retpba</span><span class="op">$</span><span class="va">root</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.4053405</span>
@@ -270,8 +279,8 @@ Society for Industrial &amp; Applied Mathematics (SIAM), 51, 2261-2279.</p>
 <span class="r-in"><span><span class="co">#  fhat(x) - b + e = 0, where E(e) = 0</span></span></span>
 <span class="r-in"><span><span class="va">f.root_noisy</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fl">1</span> <span class="op">/</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">x</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="fl">.6</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">1</span>, sd<span class="op">=</span><span class="fl">.02</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">.3</span>, <span class="fl">10</span><span class="op">)</span>, <span class="va">f.root_noisy</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] -0.039123616 -0.001791425 -0.023427438 -0.028433850 -0.066480674</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [6] -0.006044210 -0.018417790 -0.017867592 -0.033764287 -0.023880012</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] -0.053108428 -0.004108141 -0.014881045 -0.033549910 -0.012624297</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [6] -0.029944514 -0.014505874 -0.011247592 -0.018000089 -0.029344531</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># uniroot "converges" unreliably</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">123</span><span class="op">)</span></span></span>
@@ -292,7 +301,7 @@ Society for Industrial &amp; Applied Mathematics (SIAM), 51, 2261-2279.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $time</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.07s</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.06s</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $iterations</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 138</span>
