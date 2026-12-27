@@ -96,6 +96,7 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
     saved_time <- attr(results, 'saved_time')
     attr(results, 'saved_time') <- NULL
     replication_index <- seq_along(results)
+    incomplete_row <- FALSE
     if(is.finite(max_time)){
         # replications interrupted part way by with_time_limit() return NULL
         not_timed_out <- vapply(results, \(x) !is.null(x) && !is(x, 'timed_out'),
@@ -106,6 +107,7 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
                     call.=FALSE )
             results <- results[not_timed_out]
             replication_index <- which(not_timed_out)
+            incomplete_row <- TRUE
             if(!length(results))
                 return(structure(NA, class='SimDesign_row_timed_out'))
         }
@@ -203,6 +205,9 @@ Analysis <- function(Functions, condition, condition.row, replications, fixed_ob
     attr(ret, 'error_seeds') <- try_error_seeds
     attr(ret, 'warning_seeds') <- warning_message_seeds
     attr(ret, 'summarise_list') <- summarise_list
+    if (incomplete_row) {
+        attr(ret, 'incomplete_row') <- TRUE
+    }
 
     if(store_results){
         attr(ret, 'full_results') <- tabled_results

@@ -522,7 +522,7 @@ combined_Analyses <- function(condition, dat, fixed_objects){
         if(inherits(tried, 'try-error')){
             if(inherits(attr(tried, 'condition'), 'SimDesign_AnalyseIf'))
                 tried <- NULL
-            else if(!TRY_ALL_ANALYSE) return(tried)
+            else if(!TRY_ALL_ANALYSE || past_deadline()) return(tried)
         }
         ret[[i]] <- tried
     }
