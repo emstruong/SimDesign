@@ -60,7 +60,6 @@ backend_daemons <- function(X, FUN, ..., .cl, .progress)
     chunks <- split_chunks(X, length(.cl) * 25)
     # the inputs are sent once to every daemon, after which a chunk is only its random streams
     on_every_daemon(.cl, set_run_inputs, inputs=list(FUN, ...), run=run)
-    on.exit(on_every_daemon(.cl, set_run_inputs, inputs=NULL, run=NULL), add = TRUE)
     if(.progress){
         pb <- pbapply::startpb(0, length(X))
         on.exit(pbapply::closepb(pb), add = TRUE)
@@ -76,6 +75,10 @@ backend_daemons <- function(X, FUN, ..., .cl, .progress)
         ret[i] <- list(value)
         if(.progress) pbapply::setpb(pb, done[i])
     }
+    # clear the inputs only once every chunk has returned, as on_every_daemon()
+    # would wait forever for a daemon that has died (the daemons are stopped
+    # when runSimulation() exits in any case)
+    on_every_daemon(.cl, set_run_inputs, inputs = NULL, run = NULL)
     join_chunks(ret)
 }
 

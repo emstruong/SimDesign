@@ -309,6 +309,11 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                                             fixed_objects=fixed_objects), warning=wHandler), TRUE)
             else generate(condition=condition, fixed_objects=fixed_objects)
         } else NA
+        # a time limit set by with_time_limit() ends the replication instead of
+        # being caught as an error and retried without a limit
+        if (is_time_limit_error(simlist)) {
+          stop(attr(simlist, 'condition'))
+        }
         if(!use_try){
             if(inherits(simlist, 'try-error')){
                 .GlobalEnv$.Random.seed <- current_Random.seed
@@ -341,6 +346,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                fixed_objects=fixed_objects), warning=wHandler), silent=TRUE)
         else try(analyse(dat=simlist, condition=condition,
                          fixed_objects=fixed_objects), silent=TRUE)
+        if (is_time_limit_error(res)) {
+          stop(attr(res, 'condition'))
+        }
         if(!valid_results(res))
             stop("Invalid object returned from Analyse()", call.=FALSE)
         end_time <- proc.time()[3L]
@@ -445,14 +453,30 @@ mainsim_maxtime <- function(max_time, max_time.start, ...){
     with_time_limit(mainsim(...), time_left)
 }
 
+# TRUE for the error raised when a time limit set by setTimeLimit() is
+# reached, either as a condition or as the result of try()
+is_time_limit_error <- function(x) {
+  if (inherits(x, 'try-error')) {
+    x <- attr(x, 'condition')
+  }
+  limits <- gettext(
+    'reached elapsed time limit',
+    'reached CPU time limit',
+    domain = 'R'
+  )
+  inherits(x, 'error') &&
+    grepl(paste(limits, collapse = '|'), conditionMessage(x))
+}
+
 # Returns NULL, with a warning, when expr takes longer than timeout seconds. As
 # R.utils::withTimeout(), but without its set-up time of about 1 ms in every replication
 with_time_limit <- function(expr, timeout){
     setTimeLimit(cpu=timeout, elapsed=timeout, transient=TRUE)
     on.exit(setTimeLimit(cpu=Inf, elapsed=Inf, transient=FALSE))
     tryCatch(expr, error=function(e){
-        limits <- gettext('reached elapsed time limit', 'reached CPU time limit', domain='R')
-        if(!grepl(paste(limits, collapse='|'), conditionMessage(e))) stop(e)
+        if (!is_time_limit_error(e)) {
+          stop(e)
+        }
         warning(conditionMessage(e), call.=FALSE)
         NULL
     })

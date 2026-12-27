@@ -1434,7 +1434,7 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 on.exit(parallel::stopCluster(cl), add = TRUE)
             }
         }
-        export_to_workers(cl, export_funs, envir=parent.frame(1L))
+        export_to_workers(cl, export_funs, envir = attr(export_funs, 'envir'))
         export_function_lists(cl, GENERATE_FUNCTIONS=GENERATE_FUNCTIONS,
                               ANALYSE_FUNCTIONS=ANALYSE_FUNCTIONS,
                               TRY_ALL_ANALYSE=TRY_ALL_ANALYSE, prepare=prepare)

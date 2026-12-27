@@ -40,14 +40,28 @@ cached_session_info <- function(){
     ret
 }
 
-# return a character vector of functions defined in .GlobalEnv
+# return a character vector of functions defined in the calling frames. The
+# functions themselves are kept in the 'envir' attribute for the export to the
+# workers: when runSimulation() is called through a wrapper such as
+# runArraySimulation(), functions defined outside of .GlobalEnv (e.g., within
+# another function) are not visible from the frame that exports them
 parent_env_fun <- function(level=2){
     ret <- NULL
+    funs <- new.env(parent = emptyenv())
     for(lev in level:2){
         nms <- ls(envir = parent.frame(lev))
         is_fun <- sapply(nms, function(x, envir) is.function(get(x, envir=envir)),
                          envir = parent.frame(lev))
-        if(any(is_fun)) ret <- c(ret, nms[is_fun])
+        if (any(is_fun)) {
+          ret <- c(ret, nms[is_fun])
+          # closer frames are visited last, so their functions take precedence
+          for (nm in nms[is_fun]) {
+            assign(nm, get(nm, envir = parent.frame(lev)), envir = funs)
+          }
+        }
+    }
+    if (!is.null(ret)) {
+      ret <- structure(unique(ret), envir = funs)
     }
     ret
 }
