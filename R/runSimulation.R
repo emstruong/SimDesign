@@ -1396,6 +1396,9 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
     }
     if(any(vapply(user_funs, uses_call, logical(1L), name='attach')))
         stop('Did you mean to use Attach() instead of attach()?', call.=FALSE)
+    if (!SimSolveRun) {
+      warn_future_seed(user_funs)
+    }
     was_tibble <- is(design, 'tbl') || is(design, 'tbl_df')
     design <- check_design(design, replications=replications, debug=debug,
                            analyse_list=!is.null(ANALYSE_FUNCTIONS),

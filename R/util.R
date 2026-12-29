@@ -588,6 +588,18 @@ combined_Generate <- function(condition, fixed_objects){
 uses_call <- function(fun, name)
     is.function(fun) && !is.primitive(fun) && name %in% all.names(body(fun))
 
+# Looks for future.seed = TRUE, future(seed = TRUE), and %seed% TRUE
+warn_future_seed <- function(funs) {
+  code <- unlist(lapply(Filter(is.function, funs), \(fun) deparse(body(fun))))
+  if (any(grepl('\\bseed( =|%) TRUE\\b', code, perl = TRUE))) {
+    warning(
+      'future.seed = TRUE can repeat random numbers within a replication. ',
+      'Use future.seed = sample.int(.Machine$integer.max, 1) instead',
+      call. = FALSE
+    )
+  }
+}
+
 toTabledResults <- function(results){
     tabled_results <- if(is.data.frame(results[[1]]) && nrow(results[[1L]]) == 1L){
         dplyr::bind_rows(results)

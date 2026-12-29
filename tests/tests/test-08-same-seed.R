@@ -253,3 +253,31 @@ test_that('replication_streams and seed inputs are checked', {
     set.seed(1)
     expect_error(run(seed=list(.Random.seed, .Random.seed)), 'genSeeds')
 })
+
+test_that('future.seed = TRUE in the simulation functions gives a warning', {
+  run <- function(analyse) {
+    runSimulation(
+      Design,
+      2,
+      Generate,
+      analyse,
+      Summarise,
+      verbose = FALSE,
+      progress = FALSE
+    )
+  }
+  lapply_seed <- function(condition, dat, fixed_objects) {
+    future.apply::future_sapply(1:2, \(i) runif(1), future.seed = TRUE)
+  }
+  future_seed <- function(condition, dat, fixed_objects) {
+    future::value(future::future(runif(2), seed = TRUE))
+  }
+  integer_seed <- function(condition, dat, fixed_objects) {
+    # future.seed = TRUE in a comment does not count
+    seed <- sample.int(.Machine$integer.max, 1)
+    future.apply::future_sapply(1:2, \(i) runif(1), future.seed = seed)
+  }
+  expect_warning(run(lapply_seed), 'can repeat random numbers')
+  expect_warning(run(future_seed), 'can repeat random numbers')
+  expect_no_warning(run(integer_seed))
+})

@@ -556,6 +556,7 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
                            'will be disabled while browser() is visible'))
         parallel <- useFuture <- FALSE
     }
+    warn_future_seed(user_funs)
 
     stopifnot(method %in% c('ProBABLI', 'Brent', 'bisection'))
     stopifnot(!missing(b))

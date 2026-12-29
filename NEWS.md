@@ -85,6 +85,10 @@
   `future.seed = TRUE` or `parallel::mclapply()`) no longer coincide with the
   streams of other replications or design rows
 
+- `runSimulation()` warns when the simulation functions contain
+  `future.seed = TRUE`, as several of these calls within a replication can
+  repeat each other's random numbers
+
 - Clusters of type `"FORK"` no longer lose their workers when `mirai` was used
   earlier in the same R session
 
