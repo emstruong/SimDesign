@@ -168,6 +168,31 @@ test_that('stored seeds replay a replication', {
     }
 })
 
+test_that('streams created within a replication are not those of another', {
+  analyse <- function(condition, dat, fixed_objects) {
+    future <- future.apply::future_sapply(
+      1:3,
+      \(i) runif(5),
+      future.seed = TRUE
+    )
+    c(future, runif(5))
+  }
+  for (seed in list(1:2, genSeeds(Design, iseed = 1))) {
+    # (which warns about future.seed = TRUE)
+    sim <- suppressWarnings(runSimulation(
+      Design,
+      5,
+      analyse = analyse,
+      seed = seed,
+      verbose = FALSE,
+      progress = FALSE
+    ))
+    draws <- unlist(sim[paste0('V', 1:20)])
+    expect_length(draws, 200)
+    expect_equal(anyDuplicated(draws), 0)
+  }
+})
+
 test_that('more replications keep the earlier ones', {
     run <- function(replications)
         make_runner(design=Design, replications=replications, generate=Generate, analyse=Analyse,

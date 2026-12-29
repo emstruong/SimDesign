@@ -236,22 +236,23 @@ set_backend_seed <- function(seed, cl = NULL)
     invisible(NULL)
 }
 
-# The random streams of one design row. The row's L'Ecuyer-CMRG stream is cut into
-# sub-streams: the first is for prepare(), the next ones for replications 1, 2, ..., and the
-# last for summarise() and the bootstrap. Replication r gets the same sub-stream however many
-# replications there are, so adding replications keeps the earlier ones.
+# The random streams of one design row: one each for prepare(), summarise() (with
+# the bootstrap) and every replication. Replication r gets the same stream however
+# many replications there are, so adding replications keeps the earlier ones.
+# The states are drawn at random from the row's L'Ecuyer-CMRG stream. States from
+# nextRNGSubStream() would be met again by future.seed = TRUE, mclapply(), etc.
+# within a replication, as these create their streams in the same way
 row_streams <- function(seed, replications)
 {
     if(!is.list(seed)) seed <- genSeeds(iseed=seed)
-    state <- prepare <- seed[[1L]]
+    state <- seed[[1L]]
     if(length(state) != 7L)
         stop('seed must contain integers or come from genSeeds(). To use other .Random.seed ',
              'states set control = list(replication_streams = FALSE)', call.=FALSE)
-    streams <- vector('list', replications)
-    for(r in seq_len(replications))
-        streams[[r]] <- state <- parallel::nextRNGSubStream(state)
-    list(prepare=prepare, replications=streams,
-         summarise=parallel::nextRNGSubStream(state))
+    .GlobalEnv$.Random.seed <- state
+    states <- lapply(seq_len(replications + 2L), \(i)
+        c(state[1L], sample.int(.Machine$integer.max, 6L)))
+    list(prepare=states[[1L]], summarise=states[[2L]], replications=states[-(1:2)])
 }
 
 # Remember the session's RNG kind and state; the returned function puts them back

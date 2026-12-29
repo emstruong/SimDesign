@@ -81,6 +81,10 @@
   end with an error when stopping the cluster. (Without load balancing it still
   waits when every `mirai` worker has died)
 
+- Random number streams that are created within a replication (e.g., with
+  `future.seed = TRUE` or `parallel::mclapply()`) no longer coincide with the
+  streams of other replications or design rows
+
 - Clusters of type `"FORK"` no longer lose their workers when `mirai` was used
   earlier in the same R session
 
