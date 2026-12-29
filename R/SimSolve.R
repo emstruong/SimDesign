@@ -619,8 +619,9 @@ SimSolve <- function(design, interval, b, generate, analyse, summarise,
     export_funs <- parent_env_fun(control$global_fun_level)
     if(parallel){
         if(!useFuture && is.null(cl)){
+            gc() # forked workers can crash on leftover mirai objects
             cl <- parallel::makeCluster(ncores, type=type)
-            on.exit(parallel::stopCluster(cl), add = TRUE)
+            on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
         }
         if(!useFuture){
             parallel::clusterExport(cl=cl, export_funs, envir = parent.frame(1L))

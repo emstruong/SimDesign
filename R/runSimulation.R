@@ -548,7 +548,7 @@
 #'        analyse step as a valid result from the simulation analysis?}
 #'
 #'      \item{\code{type}}{default type of cluster to create for the \code{cl} object if not supplied.
-#'        For Windows OS this defaults to \code{"PSOCK"}, otherwise \code{"SOCK"} is selected
+#'        For Windows OS this defaults to \code{"PSOCK"}, otherwise \code{"FORK"} is selected
 #'        (suitable for Linux and Mac OSX). This is ignored if the user specifies their own \code{cl} object}
 #'
 #'      \item{\code{print_RAM}}{logical (default is \code{TRUE}); print the amount of RAM
@@ -1430,8 +1430,9 @@ runSimulation <- function(design, replications, generate, analyse, summarise,
                 cl <- mirai::make_cluster(ncores)
                 on.exit(mirai::stop_cluster(cl), add = TRUE)
             } else {
+                gc() # forked workers can crash on leftover mirai objects
                 cl <- parallel::makeCluster(ncores, type=flags$type)
-                on.exit(parallel::stopCluster(cl), add = TRUE)
+                on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
             }
         }
         export_to_workers(cl, export_funs, envir = attr(export_funs, 'envir'))

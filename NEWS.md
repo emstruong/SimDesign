@@ -71,9 +71,18 @@
   replications too early when these used several cores (e.g., MCMC chains that
   are run in parallel)
 
-- `runSimulation()` no longer hangs when every `mirai` worker dies while
-  evaluating replications (e.g., because of segfaults or out-of-memory kills);
+- With load balancing (the default) `runSimulation()` no longer hangs when every
+  `mirai` worker dies while evaluating replications (e.g., because of segfaults or
+  out-of-memory kills);
   the design row is terminated with an error message instead
+
+- The completed design rows are now returned when workers die in a later row.
+  Previously `runSimulation()` could wait forever for a dead `mirai` worker, or
+  end with an error when stopping the cluster. (Without load balancing it still
+  waits when every `mirai` worker has died)
+
+- Clusters of type `"FORK"` no longer lose their workers when `mirai` was used
+  earlier in the same R session
 
 - Fixed an `object not found` error with `parallel = TRUE` when the
   simulation functions are defined outside of `.GlobalEnv` (e.g., within

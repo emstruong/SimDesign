@@ -70,8 +70,14 @@ backend_daemons <- function(X, FUN, ..., .cl, .progress)
     ret <- vector('list', length(tasks))
     for(i in seq_along(tasks)){
         value <- mirai::call_mirai(tasks[[i]])$data
-        if(mirai::is_error_value(value))
-            stop('a worker failed with: ', as.character(value), call.=FALSE)
+        if (mirai::is_error_value(value)) {
+          # cancel the other chunks, as these can end further daemons during the next row
+          mirai::stop_mirai(tasks[vapply(tasks, mirai::unresolved, NA)])
+          while (mirai::status(attr(.cl, 'profile'))$mirai[['executing']] > 0) {
+            Sys.sleep(0.01)
+          }
+          stop('a worker failed with: ', as.character(value), call. = FALSE)
+        }
         ret[i] <- list(value)
         if(.progress) pbapply::setpb(pb, done[i])
     }
@@ -160,9 +166,13 @@ stop_daemons <- function(cl) mirai::daemons(0L, .compute=attr(cl, 'profile'))
 
 on_every_daemon <- function(cl, fun, ...)
 {
+    # daemons that have died are skipped, but without any this would wait forever
+    if (!mirai::status(attr(cl, 'profile'))$connections) {
+      stop('all workers have died', call. = FALSE)
+    }
     tasks <- mirai::everywhere(do.call(.fun, .inputs, quote=TRUE),
                                .args=list(.fun=fun, .inputs=list(...)),
-                               .min=length(cl), .compute=attr(cl, 'profile'))
+                               .compute=attr(cl, 'profile'))
     for(task in tasks){
         value <- mirai::call_mirai(task)$data
         if(mirai::is_error_value(value))

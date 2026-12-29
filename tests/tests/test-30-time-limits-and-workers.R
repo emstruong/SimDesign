@@ -192,3 +192,54 @@ test_that('time limits set within analyse() are ordinary errors', {
     expect_match(names(SimExtract(res, 'errors')), 'other error', all = FALSE)
   }
 })
+
+test_that('fork clusters survive objects left over from mirai', {
+  skip_if_not_installed('mirai')
+  skip_on_os('windows')
+  Analyse <- function(condition, dat, fixed_objects) {
+    gc()
+    c(m = mean(dat))
+  }
+  run_small(Analyse, replications = 4, parallel = TRUE, ncores = 2)
+  res <- run_small(
+    Analyse,
+    replications = 4,
+    parallel = TRUE,
+    ncores = 2,
+    control = list(use_mirai = FALSE, type = 'FORK')
+  )
+  expect_false('FATAL_TERMINATION' %in% names(res))
+})
+
+test_that('the other design rows are returned when workers die', {
+  skip_if_not_installed('mirai')
+  skip_on_os('windows')
+  run <- function(kill, ...) {
+    Analyse <- function(condition, dat, fixed_objects) {
+      if (condition$N == 20 && condition$REPLICATION %in% fixed_objects) {
+        # the workers do not die at the same time
+        nap(if (condition$REPLICATION == 1) 0 else 1)
+        tools::pskill(Sys.getpid(), tools::SIGKILL)
+      }
+      c(m = mean(dat))
+    }
+    res <- suppressWarnings(run_small(
+      Analyse,
+      replications = 8,
+      N = c(10, 20, 30),
+      fixed_objects = kill,
+      parallel = TRUE,
+      ncores = 2,
+      control = list(include_replication_index = TRUE, ...)
+    ))
+    is.finite(res$m)
+  }
+  # the second row is lost, and the third one when there are no workers left (the
+  # chunks of a mirai row are cancelled when the first worker dies)
+  expect_equal(run(kill = 1), c(TRUE, FALSE, TRUE))
+  expect_equal(run(kill = 1:8)[1:2], c(TRUE, FALSE))
+  expect_equal(
+    run(kill = 1:8, use_mirai = FALSE, type = 'PSOCK'),
+    c(TRUE, FALSE, FALSE)
+  )
+})
