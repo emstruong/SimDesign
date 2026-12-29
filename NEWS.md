@@ -67,6 +67,10 @@
   without a time limit, so a simulation could run past `max_time` by up to the
   duration of a replication (e.g., beyond the time limit of a SLURM job)
 
+- `max_time` no longer counts the CPU time of child processes, which stopped
+  replications too early when these used several cores (e.g., MCMC chains that
+  are run in parallel)
+
 - `runSimulation()` no longer hangs when every `mirai` worker dies while
   evaluating replications (e.g., because of segfaults or out-of-memory kills);
   the design row is terminated with an error message instead

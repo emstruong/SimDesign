@@ -538,6 +538,10 @@ combined_Analyses <- function(condition, dat, fixed_objects){
                 tried <- NULL
             else if(!TRY_ALL_ANALYSE) return(tried)
         }
+        # max_time interrupts only once, so the next function would have no limit
+        if (.SIMDENV$time_up()) {
+          return(NULL)
+        }
         ret[[i]] <- tried
     }
     if(TRY_ALL_ANALYSE){

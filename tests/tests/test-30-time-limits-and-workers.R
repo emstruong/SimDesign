@@ -98,3 +98,97 @@ test_that('parallel arrays export functions defined outside of .GlobalEnv', {
     SimClean(dir())
   }
 })
+
+# run a small simulation, where nap() can be interrupted by a time limit
+nap <- function(seconds) {
+  for (i in seq_len(seconds * 50)) {
+    Sys.sleep(0.02)
+  }
+}
+run_small <- function(analyse, replications = 1, N = 10, ...) {
+  runSimulation(
+    createDesign(N = N),
+    replications = replications,
+    generate = function(condition, fixed_objects) rnorm(condition$N),
+    analyse = analyse,
+    summarise = function(condition, results, fixed_objects) colMeans(results),
+    seed = seq_along(N),
+    verbose = FALSE,
+    progress = FALSE,
+    ...
+  )
+}
+
+test_that('max_time ends a replication that catches the interruption', {
+  caught <- function(condition, dat, fixed_objects) {
+    tryCatch(nap(3), error = function(e) NULL)
+    c(m = mean(dat))
+  }
+  rethrown <- function(condition, dat, fixed_objects) {
+    tryCatch(nap(3), error = function(e) stop('no convergence'))
+    c(m = mean(dat))
+  }
+  long <- function(condition, dat, fixed_objects) {
+    nap(3)
+    c(m = mean(dat))
+  }
+  for (analyse in list(
+    caught,
+    rethrown,
+    list(a = long, b = long),
+    list(a = caught, b = long),
+    list(a = rethrown, b = long)
+  )) {
+    time <- system.time(expect_error(
+      suppressWarnings(run_small(analyse, control = list(max_time = 1))),
+      'max_time exceeded before any replication was evaluated'
+    ))
+    expect_lt(time[3L], 2.5)
+  }
+})
+
+test_that('max_time does not count the CPU time of child processes', {
+  skip_on_os('windows')
+  # a child that used 2 s of CPU time, which counts from when it is closed
+  code <- shQuote('while (sum(proc.time()[1:2]) < 2) {}; cat("done\\n")')
+  rscript <- file.path(R.home('bin'), 'Rscript')
+  child <- pipe(paste(rscript, '-e', code), open = 'r')
+  expect_equal(readLines(child), 'done')
+  Analyse <- function(condition, dat, fixed_objects) {
+    close(child)
+    nap(0.2)
+    c(m = mean(dat))
+  }
+  res <- run_small(Analyse, control = list(max_time = 1.8))
+  expect_equal(res$REPLICATIONS, 1)
+})
+
+test_that('time limits set within analyse() are ordinary errors', {
+  counter <- new.env()
+  Analyse <- function(condition, dat, fixed_objects) {
+    counter$tries <- counter$tries + 1
+    if (counter$tries == 1) {
+      setTimeLimit(elapsed = 0.2, transient = TRUE)
+      nap(1)
+    }
+    c(m = mean(dat))
+  }
+  other <- function(condition, dat, fixed_objects) {
+    if (counter$tries == 1) {
+      stop('other error')
+    }
+    c(m = mean(dat))
+  }
+  for (max_time in c(Inf, 30)) {
+    counter$tries <- 0
+    res <- run_small(Analyse, control = list(max_time = max_time))
+    expect_equal(c(res$REPLICATIONS, res$ERRORS), c(1, 1))
+    # the other analysis functions are still evaluated
+    counter$tries <- 0
+    res <- run_small(
+      list(a = Analyse, b = other),
+      control = list(max_time = max_time)
+    )
+    expect_match(names(SimExtract(res, 'errors')), 'other error', all = FALSE)
+  }
+})
