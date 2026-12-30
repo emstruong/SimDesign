@@ -84,6 +84,8 @@ Analyse <- function(condition, dat, fixed_objects) {
 }
 ```
 
+If `Generate()` or `Analyse()` use the `future` packages themselves, give each call (including nested ones) its own seed with `future.seed = sample.int(.Machine$integer.max, 1)`. With `future.seed = TRUE` the random numbers of one call can be repeated by the next.
+
 In `SimDesign` version 2.29 and earlier the streams belonged to the cores rather than to the replications, so the results for a given `seed` also depended on the number of cores and type of cluster. To reproduce results from these versions use the same setup as before and include
 
 ```{r eval=FALSE}

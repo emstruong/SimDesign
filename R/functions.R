@@ -280,6 +280,10 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
     try_error <- try_error_seeds <- warning_message_seeds <- NULL
 
     generate_time <- analyse_time <- 0
+    # generate() and analyse() can catch the error raised by with_time_limit(),
+    # so the clock decides whether max_time ended the replication
+    time_up <- function() as.numeric(Sys.time()) - max_time.start >= max_time
+    .SIMDENV$time_up <- time_up # for combined_Analyses()
     while(TRUE){
 
         # only the warnings (and seeds) of the accepted draw are kept
@@ -309,6 +313,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                                             fixed_objects=fixed_objects), warning=wHandler), TRUE)
             else generate(condition=condition, fixed_objects=fixed_objects)
         } else NA
+        if (time_up()) {
+          return(NULL)
+        }
         if(!use_try){
             if(inherits(simlist, 'try-error')){
                 .GlobalEnv$.Random.seed <- current_Random.seed
@@ -341,6 +348,9 @@ mainsim <- function(index, condition, condition.row, generate, analyse, fixed_ob
                                fixed_objects=fixed_objects), warning=wHandler), silent=TRUE)
         else try(analyse(dat=simlist, condition=condition,
                          fixed_objects=fixed_objects), silent=TRUE)
+        if (time_up()) {
+          return(NULL)
+        }
         if(!valid_results(res))
             stop("Invalid object returned from Analyse()", call.=FALSE)
         end_time <- proc.time()[3L]
@@ -442,13 +452,17 @@ mainsim_maxtime <- function(max_time, max_time.start, ...){
         class(out) <- 'timed_out'
         return(out)
     }
-    with_time_limit(mainsim(...), time_left)
+    with_time_limit(
+      mainsim(..., max_time = max_time, max_time.start = max_time.start),
+      time_left
+    )
 }
 
 # Returns NULL, with a warning, when expr takes longer than timeout seconds. As
-# R.utils::withTimeout(), but without its set-up time of about 1 ms in every replication
+# R.utils::withTimeout(), but without its set-up time of about 1 ms in every replication.
+# The CPU time is not limited, as it includes that of child processes (e.g., MCMC chains)
 with_time_limit <- function(expr, timeout){
-    setTimeLimit(cpu=timeout, elapsed=timeout, transient=TRUE)
+    setTimeLimit(elapsed=timeout, transient=TRUE)
     on.exit(setTimeLimit(cpu=Inf, elapsed=Inf, transient=FALSE))
     tryCatch(expr, error=function(e){
         limits <- gettext('reached elapsed time limit', 'reached CPU time limit', domain='R')

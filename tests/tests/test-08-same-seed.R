@@ -168,6 +168,31 @@ test_that('stored seeds replay a replication', {
     }
 })
 
+test_that('streams created within a replication are not those of another', {
+  analyse <- function(condition, dat, fixed_objects) {
+    future <- future.apply::future_sapply(
+      1:3,
+      \(i) runif(5),
+      future.seed = TRUE
+    )
+    c(future, runif(5))
+  }
+  for (seed in list(1:2, genSeeds(Design, iseed = 1))) {
+    # (which warns about future.seed = TRUE)
+    sim <- suppressWarnings(runSimulation(
+      Design,
+      5,
+      analyse = analyse,
+      seed = seed,
+      verbose = FALSE,
+      progress = FALSE
+    ))
+    draws <- unlist(sim[paste0('V', 1:20)])
+    expect_length(draws, 200)
+    expect_equal(anyDuplicated(draws), 0)
+  }
+})
+
 test_that('more replications keep the earlier ones', {
     run <- function(replications)
         make_runner(design=Design, replications=replications, generate=Generate, analyse=Analyse,
@@ -227,4 +252,32 @@ test_that('replication_streams and seed inputs are checked', {
     expect_error(run(seed=1:2, control=list(replication_streams=NA)), 'replication_streams')
     set.seed(1)
     expect_error(run(seed=list(.Random.seed, .Random.seed)), 'genSeeds')
+})
+
+test_that('future.seed = TRUE in the simulation functions gives a warning', {
+  run <- function(analyse) {
+    runSimulation(
+      Design,
+      2,
+      Generate,
+      analyse,
+      Summarise,
+      verbose = FALSE,
+      progress = FALSE
+    )
+  }
+  lapply_seed <- function(condition, dat, fixed_objects) {
+    future.apply::future_sapply(1:2, \(i) runif(1), future.seed = TRUE)
+  }
+  future_seed <- function(condition, dat, fixed_objects) {
+    future::value(future::future(runif(2), seed = TRUE))
+  }
+  integer_seed <- function(condition, dat, fixed_objects) {
+    # future.seed = TRUE in a comment does not count
+    seed <- sample.int(.Machine$integer.max, 1)
+    future.apply::future_sapply(1:2, \(i) runif(1), future.seed = seed)
+  }
+  expect_warning(run(lapply_seed), 'can repeat random numbers')
+  expect_warning(run(future_seed), 'can repeat random numbers')
+  expect_no_warning(run(integer_seed))
 })

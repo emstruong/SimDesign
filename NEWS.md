@@ -61,6 +61,42 @@
   rather than 0, and `reSummarise()` no longer passes this column to the
   `summarise` function
 
+- A replication interrupted by `max_time` while inside `generate()` or
+  `analyse()` is now treated as timed out. Previously the interruption was
+  caught as an error of these functions and the replication was drawn again
+  without a time limit, so a simulation could run past `max_time` by up to the
+  duration of a replication (e.g., beyond the time limit of a SLURM job)
+
+- `max_time` no longer counts the CPU time of child processes, which stopped
+  replications too early when these used several cores (e.g., MCMC chains that
+  are run in parallel)
+
+- With load balancing (the default) `runSimulation()` no longer hangs when every
+  `mirai` worker dies while evaluating replications (e.g., because of segfaults or
+  out-of-memory kills);
+  the design row is terminated with an error message instead
+
+- The completed design rows are now returned when workers die in a later row.
+  Previously `runSimulation()` could wait forever for a dead `mirai` worker, or
+  end with an error when stopping the cluster. (Without load balancing it still
+  waits when every `mirai` worker has died)
+
+- Random number streams that are created within a replication (e.g., with
+  `future.seed = TRUE` or `parallel::mclapply()`) no longer coincide with the
+  streams of other replications or design rows
+
+- `runSimulation()` warns when the simulation functions contain
+  `future.seed = TRUE`, as several of these calls within a replication can
+  repeat each other's random numbers
+
+- Clusters of type `"FORK"` no longer lose their workers when `mirai` was used
+  earlier in the same R session
+
+- Fixed an `object not found` error with `parallel = TRUE` when the
+  simulation functions are defined outside of `.GlobalEnv` (e.g., within
+  another function) and `runSimulation()` is called through a wrapper such
+  as `runArraySimulation()`
+
 ## Changes in SimDesign 2.29
 
 - `runSimulation()` can resume from the temporary file when the first design

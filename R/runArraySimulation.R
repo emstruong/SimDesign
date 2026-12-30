@@ -74,8 +74,8 @@
 #'
 #' @param parallel logical; use parallel computations within the distributed arrays?
 #'   Only useful when the instruction shell file requires more than 1 core
-#'   (number of cores detected via \code{ncores}). For this application
-#'   the random seeds further distributed using \code{\link[parallel]{nextRNGSubStream}}
+#'   (number of cores detected via \code{ncores}). Every replication has its own
+#'   random number stream, so the results do not depend on the number of cores
 #'
 #' @param cl cluster definition. If omitted and the \code{parallel} package is used to
 #'  define the cluster then a "SOCK" cluster will used

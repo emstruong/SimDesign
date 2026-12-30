@@ -60,7 +60,6 @@ backend_daemons <- function(X, FUN, ..., .cl, .progress)
     chunks <- split_chunks(X, length(.cl) * 25)
     # the inputs are sent once to every daemon, after which a chunk is only its random streams
     on_every_daemon(.cl, set_run_inputs, inputs=list(FUN, ...), run=run)
-    on.exit(on_every_daemon(.cl, set_run_inputs, inputs=NULL, run=NULL), add = TRUE)
     if(.progress){
         pb <- pbapply::startpb(0, length(X))
         on.exit(pbapply::closepb(pb), add = TRUE)
@@ -71,11 +70,21 @@ backend_daemons <- function(X, FUN, ..., .cl, .progress)
     ret <- vector('list', length(tasks))
     for(i in seq_along(tasks)){
         value <- mirai::call_mirai(tasks[[i]])$data
-        if(mirai::is_error_value(value))
-            stop('a worker failed with: ', as.character(value), call.=FALSE)
+        if (mirai::is_error_value(value)) {
+          # cancel the other chunks, as these can end further daemons during the next row
+          mirai::stop_mirai(tasks[vapply(tasks, mirai::unresolved, NA)])
+          while (mirai::status(attr(.cl, 'profile'))$mirai[['executing']] > 0) {
+            Sys.sleep(0.01)
+          }
+          stop('a worker failed with: ', as.character(value), call. = FALSE)
+        }
         ret[i] <- list(value)
         if(.progress) pbapply::setpb(pb, done[i])
     }
+    # clear the inputs only once every chunk has returned, as on_every_daemon()
+    # would wait forever for a daemon that has died (the daemons are stopped
+    # when runSimulation() exits in any case)
+    on_every_daemon(.cl, set_run_inputs, inputs = NULL, run = NULL)
     join_chunks(ret)
 }
 
@@ -157,9 +166,13 @@ stop_daemons <- function(cl) mirai::daemons(0L, .compute=attr(cl, 'profile'))
 
 on_every_daemon <- function(cl, fun, ...)
 {
+    # daemons that have died are skipped, but without any this would wait forever
+    if (!mirai::status(attr(cl, 'profile'))$connections) {
+      stop('all workers have died', call. = FALSE)
+    }
     tasks <- mirai::everywhere(do.call(.fun, .inputs, quote=TRUE),
                                .args=list(.fun=fun, .inputs=list(...)),
-                               .min=length(cl), .compute=attr(cl, 'profile'))
+                               .compute=attr(cl, 'profile'))
     for(task in tasks){
         value <- mirai::call_mirai(task)$data
         if(mirai::is_error_value(value))
@@ -223,22 +236,23 @@ set_backend_seed <- function(seed, cl = NULL)
     invisible(NULL)
 }
 
-# The random streams of one design row. The row's L'Ecuyer-CMRG stream is cut into
-# sub-streams: the first is for prepare(), the next ones for replications 1, 2, ..., and the
-# last for summarise() and the bootstrap. Replication r gets the same sub-stream however many
-# replications there are, so adding replications keeps the earlier ones.
+# The random streams of one design row: one each for prepare(), summarise() (with
+# the bootstrap) and every replication. Replication r gets the same stream however
+# many replications there are, so adding replications keeps the earlier ones.
+# The states are drawn at random from the row's L'Ecuyer-CMRG stream. States from
+# nextRNGSubStream() would be met again by future.seed = TRUE, mclapply(), etc.
+# within a replication, as these create their streams in the same way
 row_streams <- function(seed, replications)
 {
     if(!is.list(seed)) seed <- genSeeds(iseed=seed)
-    state <- prepare <- seed[[1L]]
+    state <- seed[[1L]]
     if(length(state) != 7L)
         stop('seed must contain integers or come from genSeeds(). To use other .Random.seed ',
              'states set control = list(replication_streams = FALSE)', call.=FALSE)
-    streams <- vector('list', replications)
-    for(r in seq_len(replications))
-        streams[[r]] <- state <- parallel::nextRNGSubStream(state)
-    list(prepare=prepare, replications=streams,
-         summarise=parallel::nextRNGSubStream(state))
+    .GlobalEnv$.Random.seed <- state
+    states <- lapply(seq_len(replications + 2L), \(i)
+        c(state[1L], sample.int(.Machine$integer.max, 6L)))
+    list(prepare=states[[1L]], summarise=states[[2L]], replications=states[-(1:2)])
 }
 
 # Remember the session's RNG kind and state; the returned function puts them back

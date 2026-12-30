@@ -40,14 +40,28 @@ cached_session_info <- function(){
     ret
 }
 
-# return a character vector of functions defined in .GlobalEnv
+# return a character vector of functions defined in the calling frames. The
+# functions themselves are kept in the 'envir' attribute for the export to the
+# workers: when runSimulation() is called through a wrapper such as
+# runArraySimulation(), functions defined outside of .GlobalEnv (e.g., within
+# another function) are not visible from the frame that exports them
 parent_env_fun <- function(level=2){
     ret <- NULL
+    funs <- new.env(parent = emptyenv())
     for(lev in level:2){
         nms <- ls(envir = parent.frame(lev))
         is_fun <- sapply(nms, function(x, envir) is.function(get(x, envir=envir)),
                          envir = parent.frame(lev))
-        if(any(is_fun)) ret <- c(ret, nms[is_fun])
+        if (any(is_fun)) {
+          ret <- c(ret, nms[is_fun])
+          # closer frames are visited last, so their functions take precedence
+          for (nm in nms[is_fun]) {
+            assign(nm, get(nm, envir = parent.frame(lev)), envir = funs)
+          }
+        }
+    }
+    if (!is.null(ret)) {
+      ret <- structure(unique(ret), envir = funs)
     }
     ret
 }
@@ -524,6 +538,10 @@ combined_Analyses <- function(condition, dat, fixed_objects){
                 tried <- NULL
             else if(!TRY_ALL_ANALYSE) return(tried)
         }
+        # max_time interrupts only once, so the next function would have no limit
+        if (.SIMDENV$time_up()) {
+          return(NULL)
+        }
         ret[[i]] <- tried
     }
     if(TRY_ALL_ANALYSE){
@@ -569,6 +587,18 @@ combined_Generate <- function(condition, fixed_objects){
 
 uses_call <- function(fun, name)
     is.function(fun) && !is.primitive(fun) && name %in% all.names(body(fun))
+
+# Looks for future.seed = TRUE, future(seed = TRUE), and %seed% TRUE
+warn_future_seed <- function(funs) {
+  code <- unlist(lapply(Filter(is.function, funs), \(fun) deparse(body(fun))))
+  if (any(grepl('\\bseed( =|%) TRUE\\b', code, perl = TRUE))) {
+    warning(
+      'future.seed = TRUE can repeat random numbers within a replication. ',
+      'Use future.seed = sample.int(.Machine$integer.max, 1) instead',
+      call. = FALSE
+    )
+  }
+}
 
 toTabledResults <- function(results){
     tabled_results <- if(is.data.frame(results[[1]]) && nrow(results[[1L]]) == 1L){
